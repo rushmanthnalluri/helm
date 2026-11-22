@@ -556,7 +556,6 @@ def execute_mcp_tool(name, arguments, caller_id="mcp_client", client_token=None)
                 decision = "DENY_SECURITY_TARGET"
                 output = f"Security Gate: Synthetic clicks targeting privileged security dialog or approval interface '{elem_name}' are prohibited."
             else:
-                import windows_tools
                 windows_tools.click_at(x, y)
                 output = f"Agent clicked ({x}, {y}) on '{elem_name}'"
 
@@ -574,7 +573,6 @@ def execute_mcp_tool(name, arguments, caller_id="mcp_client", client_token=None)
                 decision = "DENY_BLOCKED_BINARY_TYPING"
                 output = f"Security Gate: Synthetic keystrokes containing prohibited shell execution '{txt[:30]}' are blocked."
             else:
-                import windows_tools
                 windows_tools.safe_clipboard_paste(txt, delay_after=0.05)
                 output = f"Agent typed {len(txt)} chars into '{elem_name}'"
 
@@ -623,7 +621,7 @@ def execute_mcp_tool(name, arguments, caller_id="mcp_client", client_token=None)
 
         elif name in ("helm_remote_trackpad", "remote_trackpad"):
             action = arguments.get("action", "")
-            import windows_tools, win32api, win32con
+            import win32api, win32con
             if action == "move":
                 cx, cy = win32api.GetCursorPos()
                 win32api.SetCursorPos((cx + int(arguments.get("dx", 0)), cy + int(arguments.get("dy", 0))))
