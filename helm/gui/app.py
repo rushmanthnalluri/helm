@@ -127,6 +127,9 @@ class HelmApi:
         elif 'toggle_canvas' in message:
             self._app.toggle_canvas()
 
+        elif 'settings' in message or 'open_settings' in message:
+            self._app.open_settings()
+
         elif 'open_canvas' in message:
             payload = message['open_canvas']
             if isinstance(payload, dict):
@@ -792,8 +795,25 @@ class HelmApp:
         except Exception as e:
             print(f"[Tray] Tray icon error: {e}")
 
+    def open_settings(self):
+        """Opens the unified Settings Screen."""
+        try:
+            from helm.gui.first_run_wizard import show_settings_dialog
+            show_settings_dialog(app=self)
+        except Exception as e:
+            print(f"[Settings] Error opening settings dialog: {e}")
+
     def run(self):
         """Launches Helm's GUI and services."""
+        # Check if launched with --setup or when no API key is detected in settings
+        from helm.gui.first_run_wizard import has_api_key, show_first_run_wizard
+        is_setup = '--setup' in sys.argv or 'setup' in sys.argv
+        if is_setup or not has_api_key(self.prefs):
+            show_first_run_wizard(mode="wizard", app=self)
+            self.prefs = helm.get_prefs()
+            if is_setup:
+                return
+
         # 0. Start unified Assistant Timeline monitor & retention pruner
         assistant_timeline.start_timeline_monitor()
 

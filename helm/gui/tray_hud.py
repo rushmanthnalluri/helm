@@ -94,6 +94,16 @@ def build_tray_menu(app=None):
             lines = [f"{r['application_name']}: {r['formatted_duration']}" for r in report[:5]]
             windows_tools.set_clipboard_text("\n".join(lines))
 
+    def on_settings(icon, item):
+        try:
+            if app and hasattr(app, "open_settings"):
+                app.open_settings()
+            else:
+                from helm.gui.first_run_wizard import show_settings_dialog
+                show_settings_dialog(app=app)
+        except Exception as e:
+            print(f"[Tray] Error opening settings: {e}")
+
     def on_exit(icon, item):
         icon.stop()
         if app and hasattr(app, 'stop'):
@@ -105,6 +115,7 @@ def build_tray_menu(app=None):
     menu = pystray.Menu(
         pystray.MenuItem("🎙 Helm Voice Assistant", lambda icon, item: None, enabled=False),
         pystray.Menu.SEPARATOR,
+        pystray.MenuItem("⚙ Settings", on_settings),
         pystray.MenuItem("🖥 Workspaces", pystray.Menu(lambda: get_workspace_menu_items())),
         pystray.MenuItem("📌 Pinned Notes", pystray.Menu(lambda: get_pinned_notes_menu_items())),
         pystray.MenuItem("📱 Copy Telegram pairing command", on_copy_telegram_pairing_command),

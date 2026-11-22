@@ -3,6 +3,7 @@
 __all__ = [
     "app",
     "action_pill",
+    "first_run_wizard",
     "helm_canvas",
     "helm_hud",
     "helm_omnibar",

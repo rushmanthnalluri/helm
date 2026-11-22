@@ -1,0 +1,828 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Helm Setup & Settings</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #12141a;
+      --surface: #181b22;
+      --surface-elevated: #20242e;
+      --surface-hover: #292e3b;
+      --border: rgba(255, 255, 255, 0.08);
+      --border-focus: #0078d4;
+      --accent: #0078d4;
+      --accent-hover: #1084d8;
+      --accent-glow: rgba(0, 120, 212, 0.35);
+      --text: #f4f5f7;
+      --text-muted: #9ba1b0;
+      --text-subtle: #6b7280;
+      --success: #34d399;
+      --warning: #fbbf24;
+      --danger: #f87171;
+      font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      overflow-x: hidden;
+      overflow-y: auto;
+      user-select: none;
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+      padding: 20px 24px;
+      gap: 16px;
+    }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.15); border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.25); }
+
+    /* Header */
+    header {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    .brand-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #0078d4, #7658e8);
+      display: grid;
+      place-items: center;
+      font-size: 19px;
+      font-weight: 700;
+      color: #fff;
+      box-shadow: 0 4px 14px var(--accent-glow);
+      flex-shrink: 0;
+    }
+    .header-text h1 {
+      font-size: 17px;
+      font-weight: 650;
+      letter-spacing: -0.2px;
+      color: var(--text);
+    }
+    .header-text p {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    /* Sections */
+    .section {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .section-label {
+      font-size: 11px;
+      font-weight: 650;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 13px 15px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      transition: border-color 0.15s ease;
+    }
+
+    /* Input with Reveal Toggle */
+    .input-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+    .text-input {
+      width: 100%;
+      height: 36px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      font-family: inherit;
+      font-size: 13px;
+      padding: 0 40px 0 12px;
+      outline: none;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    .text-input:focus {
+      border-color: var(--border-focus);
+      box-shadow: 0 0 0 2px var(--accent-glow);
+    }
+    .reveal-btn {
+      position: absolute;
+      right: 6px;
+      background: transparent;
+      border: 0;
+      color: var(--text-muted);
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      transition: background 0.15s, color 0.15s;
+    }
+    .reveal-btn:hover {
+      background: var(--surface-hover);
+      color: var(--text);
+    }
+    .reveal-btn svg {
+      width: 16px;
+      height: 16px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .helper-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+    }
+    .helper-text {
+      color: var(--text-subtle);
+    }
+    .external-link {
+      color: #60a5fa;
+      text-decoration: none;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .external-link:hover {
+      text-decoration: underline;
+      color: #93c5fd;
+    }
+
+    /* Model Selection Cards */
+    .model-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+    .model-card {
+      background: var(--surface-elevated);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 11px 10px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      position: relative;
+      transition: all 0.15s ease;
+    }
+    .model-card:hover {
+      border-color: rgba(255, 255, 255, 0.18);
+      background: var(--surface-hover);
+    }
+    .model-card.selected {
+      background: #172438;
+      border-color: var(--accent);
+      box-shadow: 0 0 12px var(--accent-glow);
+    }
+    .model-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .model-name {
+      font-size: 13px;
+      font-weight: 650;
+      color: var(--text);
+    }
+    .model-badge {
+      font-size: 9px;
+      font-weight: 600;
+      padding: 2px 5px;
+      border-radius: 4px;
+      background: #0078d4;
+      color: #fff;
+    }
+    .model-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+    .meta-item {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .meta-item strong {
+      color: #c9d1d9;
+    }
+
+    /* Hotkey selector */
+    .hotkey-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .pill-group {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .pill-btn {
+      background: var(--surface-elevated);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      border-radius: 6px;
+      font-size: 11px;
+      padding: 5px 9px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .pill-btn:hover {
+      background: var(--surface-hover);
+      color: var(--text);
+    }
+    .pill-btn.active {
+      background: #1c2b42;
+      border-color: var(--accent);
+      color: #93c5fd;
+    }
+
+    /* Toggles */
+    .toggle-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .toggle-info strong {
+      display: block;
+      font-size: 12.5px;
+      font-weight: 550;
+      color: var(--text);
+    }
+    .toggle-info span {
+      display: block;
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 1px;
+    }
+
+    /* Modern Switch */
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 40px;
+      height: 22px;
+      flex-shrink: 0;
+    }
+    .switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+    .slider {
+      position: absolute;
+      cursor: pointer;
+      inset: 0;
+      background-color: #2b303c;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 22px;
+      transition: 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .slider:before {
+      position: absolute;
+      content: "";
+      height: 16px;
+      width: 16px;
+      left: 2px;
+      bottom: 2px;
+      background-color: #fff;
+      border-radius: 50%;
+      transition: 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    input:checked + .slider {
+      background-color: var(--accent);
+      border-color: var(--accent);
+    }
+    input:checked + .slider:before {
+      transform: translateX(18px);
+    }
+
+    /* Mic Test */
+    .mic-test-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .mic-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 14px;
+      background: var(--surface-elevated);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 550;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+    .mic-btn:hover {
+      background: var(--surface-hover);
+      border-color: rgba(255, 255, 255, 0.15);
+    }
+    .mic-btn.recording {
+      background: #7f1d1d;
+      border-color: #ef4444;
+      color: #fee2e2;
+      animation: pulseRecord 1s infinite alternate;
+    }
+    @keyframes pulseRecord {
+      to { box-shadow: 0 0 10px rgba(239, 68, 68, 0.5); }
+    }
+    .mic-btn svg {
+      width: 15px;
+      height: 15px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .level-meter-wrap {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .level-meter-bar {
+      height: 8px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      overflow: hidden;
+      position: relative;
+    }
+    .level-meter-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #10b981, #0078d4);
+      border-radius: 3px;
+      transition: width 0.08s ease;
+    }
+    .mic-status-text {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    /* Footer / Actions */
+    footer {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 10px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+      margin-top: auto;
+    }
+    .btn-secondary {
+      padding: 9px 16px;
+      background: transparent;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text-muted);
+      font-size: 13px;
+      font-weight: 550;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .btn-secondary:hover {
+      background: var(--surface-hover);
+      color: var(--text);
+    }
+    .btn-primary {
+      padding: 9px 22px;
+      background: var(--accent);
+      border: 0;
+      border-radius: 8px;
+      color: #fff;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: 0 2px 10px var(--accent-glow);
+      transition: all 0.15s ease;
+    }
+    .btn-primary:hover {
+      background: var(--accent-hover);
+      box-shadow: 0 4px 14px var(--accent-glow);
+    }
+    .btn-primary:active {
+      transform: scale(0.98);
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand-icon">✦</div>
+    <div class="header-text">
+      <h1 id="title-text">Welcome to Helm</h1>
+      <p id="subtitle-text">Configure your intelligence provider, local voice engine, and hotkey preferences.</p>
+    </div>
+  </header>
+
+  <!-- 1. API Key Input -->
+  <div class="section">
+    <div class="section-label">
+      <span>Gemini API Key</span>
+      <span class="helper-text">Required for AI responses</span>
+    </div>
+    <div class="card">
+      <div class="input-wrap">
+        <input type="password" id="gemini-key" class="text-input" placeholder="AIzaSy... (Enter your Gemini API Key)" spellcheck="false" autocomplete="off" />
+        <button type="button" id="toggle-key-btn" class="reveal-btn" title="Toggle visibility" aria-label="Toggle password visibility">
+          <svg id="eye-icon" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+        </button>
+      </div>
+      <div class="helper-row">
+        <span class="helper-text">Credentials are kept strictly local in settings.json</span>
+        <a class="external-link" id="ai-studio-link" href="#">Get free API key at Google AI Studio ↗</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. STT Model Selection -->
+  <div class="section">
+    <div class="section-label">
+      <span>Speech-to-Text Model</span>
+      <span class="helper-text">Faster-Whisper on-device inference</span>
+    </div>
+    <div class="model-grid">
+      <!-- Tiny -->
+      <div class="model-card" data-model="tiny" id="model-tiny">
+        <div class="model-header">
+          <span class="model-name">Tiny</span>
+        </div>
+        <div class="model-meta">
+          <div class="meta-item">⚡ <strong>~120ms</strong></div>
+          <div class="meta-item">💾 <strong>~75 MB</strong> RAM</div>
+          <div class="helper-text">Ultra-fast, lowest memory</div>
+        </div>
+      </div>
+      <!-- Base -->
+      <div class="model-card" data-model="base" id="model-base">
+        <div class="model-header">
+          <span class="model-name">Base</span>
+        </div>
+        <div class="model-meta">
+          <div class="meta-item">⚡ <strong>~250ms</strong></div>
+          <div class="meta-item">💾 <strong>~145 MB</strong> RAM</div>
+          <div class="helper-text">Balanced daily performance</div>
+        </div>
+      </div>
+      <!-- Small (Recommended) -->
+      <div class="model-card selected" data-model="small" id="model-small">
+        <div class="model-header">
+          <span class="model-name">Small</span>
+          <span class="model-badge">Recommended</span>
+        </div>
+        <div class="model-meta">
+          <div class="meta-item">⚡ <strong>~600ms</strong></div>
+          <div class="meta-item">💾 <strong>~465 MB</strong> RAM</div>
+          <div class="helper-text">High accuracy dictation</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. Global Hotkey Configuration -->
+  <div class="section">
+    <div class="section-label">
+      <span>Global Hotkey Configuration</span>
+      <span class="helper-text">Hold to dictate, release to insert</span>
+    </div>
+    <div class="card">
+      <div class="hotkey-row">
+        <input type="text" id="hotkey-input" class="text-input" value="Ctrl+Shift" spellcheck="false" style="max-width: 170px;" />
+        <div class="pill-group">
+          <button type="button" class="pill-btn active" data-hotkey="Ctrl+Shift">Ctrl+Shift (Default)</button>
+          <button type="button" class="pill-btn" data-hotkey="Ctrl+Alt+Space">Ctrl+Alt+Space</button>
+          <button type="button" class="pill-btn" data-hotkey="Alt+Space">Alt+Space</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. Dictation & Transcription Toggles -->
+  <div class="section">
+    <div class="section-label">
+      <span>Transcription Processing</span>
+      <span class="helper-text">Real-time speech refinement</span>
+    </div>
+    <div class="card toggle-list">
+      <div class="toggle-row">
+        <div class="toggle-info">
+          <strong>Auto-punctuation</strong>
+          <span>Automatically insert commas, periods, and question marks</span>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="toggle-punct" checked>
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <div class="toggle-row">
+        <div class="toggle-info">
+          <strong>Sentence Capitalization</strong>
+          <span>Auto-capitalize the beginning of sentences and proper nouns</span>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="toggle-cap" checked>
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <div class="toggle-row">
+        <div class="toggle-info">
+          <strong>Filler-word Removal</strong>
+          <span>Filter out hesitation fillers (um, uh, ah, like, you know)</span>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="toggle-filler" checked>
+          <span class="slider"></span>
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <!-- 5. Interactive Mic Test -->
+  <div class="section">
+    <div class="section-label">
+      <span>Audio Input & STT Test</span>
+      <span class="helper-text">Verify microphone levels & speech backend</span>
+    </div>
+    <div class="card">
+      <div class="mic-test-row">
+        <button type="button" id="mic-test-btn" class="mic-btn">
+          <svg viewBox="0 0 24 24"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+          <span id="mic-btn-text">Test Microphone (3s)</span>
+        </button>
+        <div class="level-meter-wrap">
+          <div class="level-meter-bar">
+            <div id="level-fill" class="level-meter-fill"></div>
+          </div>
+          <span id="mic-status" class="mic-status-text">Click button to record a 3-second sample and verify audio levels.</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 6. Footer Actions -->
+  <footer>
+    <button type="button" id="cancel-btn" class="btn-secondary" style="display: none;">Cancel</button>
+    <button type="button" id="save-btn" class="btn-primary">Save & Launch</button>
+  </footer>
+
+  <script>
+    (() => {
+      const $ = id => document.getElementById(id);
+      let selectedModel = 'small';
+      let currentMode = 'wizard';
+      let isTestingMic = false;
+
+      // Model cards selection
+      document.querySelectorAll('.model-card').forEach(card => {
+        card.addEventListener('click', () => {
+          document.querySelectorAll('.model-card').forEach(c => c.classList.remove('selected'));
+          card.classList.add('selected');
+          selectedModel = card.getAttribute('data-model');
+        });
+      });
+
+      // Hotkey pills
+      document.querySelectorAll('.pill-btn').forEach(pill => {
+        pill.addEventListener('click', () => {
+          document.querySelectorAll('.pill-btn').forEach(p => p.classList.remove('active'));
+          pill.classList.add('active');
+          $('hotkey-input').value = pill.getAttribute('data-hotkey');
+        });
+      });
+
+      $('hotkey-input').addEventListener('input', () => {
+        const val = $('hotkey-input').value.trim();
+        document.querySelectorAll('.pill-btn').forEach(p => {
+          if (p.getAttribute('data-hotkey').toLowerCase() === val.toLowerCase()) {
+            p.classList.add('active');
+          } else {
+            p.classList.remove('active');
+          }
+        });
+      });
+
+      // Password reveal toggle
+      $('toggle-key-btn').addEventListener('click', () => {
+        const input = $('gemini-key');
+        if (input.type === 'password') {
+          input.type = 'text';
+          $('eye-icon').innerHTML = '<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/>';
+        } else {
+          input.type = 'password';
+          $('eye-icon').innerHTML = '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>';
+        }
+      });
+
+      // Hyperlink
+      $('ai-studio-link').addEventListener('click', (e) => {
+        e.preventDefault();
+        if (window.pywebview?.api?.open_ai_studio) {
+          window.pywebview.api.open_ai_studio();
+        } else {
+          window.open('https://aistudio.google.com/app/apikey', '_blank');
+        }
+      });
+
+      // Cancel button
+      $('cancel-btn').addEventListener('click', () => {
+        if (window.pywebview?.api?.close_window) {
+          window.pywebview.api.close_window();
+        }
+      });
+
+      // Save button
+      $('save-btn').addEventListener('click', () => {
+        const config = {
+          geminiKey: $('gemini-key').value.trim(),
+          whisperModel: selectedModel,
+          hotkey: $('hotkey-input').value.trim() || 'Ctrl+Shift',
+          autoPunctuation: $('toggle-punct').checked,
+          capitalization: $('toggle-cap').checked,
+          fillerWordFilter: $('toggle-filler').checked,
+        };
+
+        if (currentMode === 'wizard') {
+          if (window.pywebview?.api?.save_and_launch) {
+            window.pywebview.api.save_and_launch(config);
+          }
+        } else {
+          if (window.pywebview?.api?.save_settings) {
+            window.pywebview.api.save_settings(config);
+          }
+        }
+      });
+
+      // Mic test
+      $('mic-test-btn').addEventListener('click', () => {
+        if (isTestingMic) return;
+        isTestingMic = true;
+        const btn = $('mic-test-btn');
+        const btnText = $('mic-btn-text');
+        const status = $('mic-status');
+        btn.classList.add('recording');
+        btnText.textContent = 'Listening (3s)...';
+        status.textContent = 'Recording 3-second audio sample... Speak into microphone.';
+        $('level-fill').style.width = '0%';
+
+        let countdown = 3;
+        const timer = setInterval(() => {
+          countdown -= 1;
+          if (countdown > 0) {
+            btnText.textContent = `Listening (${countdown}s)...`;
+          } else {
+            clearInterval(timer);
+          }
+        }, 1000);
+
+        if (window.pywebview?.api?.test_microphone) {
+          window.pywebview.api.test_microphone().then(res => {
+            clearInterval(timer);
+            btn.classList.remove('recording');
+            btnText.textContent = 'Test Microphone (3s)';
+            isTestingMic = false;
+            if (res && res.message) {
+              status.textContent = res.message;
+              status.style.color = res.ok ? '#34d399' : '#fbbf24';
+              if (res.peak_percent !== undefined) {
+                $('level-fill').style.width = Math.min(100, Math.max(10, res.peak_percent)) + '%';
+              }
+            }
+          }).catch(err => {
+            clearInterval(timer);
+            btn.classList.remove('recording');
+            btnText.textContent = 'Test Microphone (3s)';
+            isTestingMic = false;
+            status.textContent = 'Test error: ' + err;
+            status.style.color = '#f87171';
+          });
+        } else {
+          // Mock test for web preview
+          setTimeout(() => {
+            clearInterval(timer);
+            btn.classList.remove('recording');
+            btnText.textContent = 'Test Microphone (3s)';
+            isTestingMic = false;
+            $('level-fill').style.width = '65%';
+            status.textContent = '✓ Microphone active (Peak: 65%). STT capture verified.';
+            status.style.color = '#34d399';
+          }, 3000);
+        }
+      });
+
+      // API level callback from Python
+      window.setAudioLevel = (level) => {
+        const pct = Math.min(100, Math.max(0, Math.round(level * 100)));
+        $('level-fill').style.width = pct + '%';
+      };
+
+      // Initialize UI with initial data from backend
+      function initUi(data) {
+        if (!data) return;
+        currentMode = data.mode || 'wizard';
+
+        if (currentMode === 'settings') {
+          $('title-text').textContent = 'Helm Settings';
+          $('subtitle-text').textContent = 'Manage your intelligence provider, STT models, and shortcuts.';
+          $('save-btn').textContent = 'Save Preferences';
+          $('cancel-btn').style.display = 'inline-block';
+        } else {
+          $('title-text').textContent = 'Welcome to Helm';
+          $('subtitle-text').textContent = 'Configure your intelligence provider, local voice engine, and hotkey preferences.';
+          $('save-btn').textContent = 'Save & Launch';
+          $('cancel-btn').style.display = 'none';
+        }
+
+        if (data.geminiKey) {
+          $('gemini-key').value = data.geminiKey;
+        }
+
+        if (data.whisperModel) {
+          selectedModel = data.whisperModel;
+          document.querySelectorAll('.model-card').forEach(c => {
+            c.classList.toggle('selected', c.getAttribute('data-model') === selectedModel);
+          });
+        }
+
+        if (data.hotkey) {
+          $('hotkey-input').value = data.hotkey;
+          document.querySelectorAll('.pill-btn').forEach(p => {
+            p.classList.toggle('active', p.getAttribute('data-hotkey').toLowerCase() === data.hotkey.toLowerCase());
+          });
+        }
+
+        if (data.autoPunctuation !== undefined) {
+          $('toggle-punct').checked = Boolean(data.autoPunctuation);
+        }
+        if (data.capitalization !== undefined) {
+          $('toggle-cap').checked = Boolean(data.capitalization);
+        }
+        if (data.fillerWordFilter !== undefined) {
+          $('toggle-filler').checked = Boolean(data.fillerWordFilter);
+        }
+      }
+
+      window.initUi = initUi;
+
+      // Fetch initial data once pywebview is ready
+      window.addEventListener('pywebviewready', () => {
+        if (window.pywebview?.api?.get_initial_data) {
+          window.pywebview.api.get_initial_data().then(initUi);
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

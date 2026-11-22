@@ -942,6 +942,16 @@ def main():
 
     cmd = args[0]
 
+    if cmd in ('--setup', 'setup'):
+        from helm.gui.first_run_wizard import run_wizard_or_settings
+        run_wizard_or_settings(mode="wizard")
+        return
+
+    if cmd in ('--settings', 'settings'):
+        from helm.gui.first_run_wizard import run_wizard_or_settings
+        run_wizard_or_settings(mode="settings")
+        return
+
     if cmd in ('--pairing-unlock', 'pairing-unlock', '--recover-device'):
         import phone_approval_portal
         # Interactive console presence required to ensure automated processes or background agents cannot invoke recovery
