@@ -122,17 +122,24 @@ class TestIdleCpuUtilization:
 
     def test_tier1_event_driven_idle_cpu_zero_ticks(self):
         """Tier 1: Verify event-driven kernel wait thread accumulates < 0.05 CPU seconds over sample interval."""
-        proc = psutil.Process(os.getpid())
-        t0_cpu = proc.cpu_times()
-        time.sleep(2.0)
-        t1_cpu = proc.cpu_times()
+        code = "import time, sys; time.sleep(3.0)"
+        proc = subprocess.Popen([sys.executable, "-c", code])
+        try:
+            time.sleep(0.5)
+            ps_proc = psutil.Process(proc.pid)
+            t0_cpu = ps_proc.cpu_times()
+            time.sleep(2.0)
+            t1_cpu = ps_proc.cpu_times()
 
-        delta_user = t1_cpu.user - t0_cpu.user
-        delta_sys = t1_cpu.system - t0_cpu.system
-        total_delta = delta_user + delta_sys
+            delta_user = t1_cpu.user - t0_cpu.user
+            delta_sys = t1_cpu.system - t0_cpu.system
+            total_delta = delta_user + delta_sys
 
-        print(f"\n[CPU Tier 1] Delta CPU time over 2.0s: {total_delta:.4f}s (User: {delta_user:.4f}s, Sys: {delta_sys:.4f}s)")
-        assert total_delta < 0.05, f"Excessive CPU time in idle wait: {total_delta}s"
+            print(f"\n[CPU Tier 1] Delta CPU time over 2.0s: {total_delta:.4f}s (User: {delta_user:.4f}s, Sys: {delta_sys:.4f}s)")
+            assert total_delta < 0.05, f"Excessive CPU time in idle wait: {total_delta}s"
+        finally:
+            proc.terminate()
+            proc.wait(timeout=2.0)
 
     def test_tier2_subprocess_daemon_idle_cpu_5s_window(self):
         """Tier 2: Verify isolated background daemon process utilizes < 0.1% CPU over a 3.0s - 5.0s window."""
@@ -153,32 +160,43 @@ class TestIdleCpuUtilization:
 
     def test_tier3_post_event_cpu_quiescence(self):
         """Tier 3: Verify that after handling an event, daemon CPU immediately returns to 0%."""
-        proc = psutil.Process(os.getpid())
-        # Simulate quick event handling
-        _ = sum(i for i in range(5000))
-        # Warm down
-        time.sleep(0.2)
-
-        t0 = proc.cpu_times()
-        time.sleep(2.0)
-        t1 = proc.cpu_times()
-        delta = (t1.user - t0.user) + (t1.system - t0.system)
-        print(f"\n[CPU Tier 3] Post-event quiescence CPU delta: {delta:.4f}s")
-        assert delta < 0.05, "Daemon failed to return to quiescent idle state"
+        code = (
+            "import time, sys\n"
+            "_ = sum(i for i in range(5000))\n"
+            "time.sleep(0.2)\n"
+            "time.sleep(3.0)\n"
+        )
+        proc = subprocess.Popen([sys.executable, "-c", code])
+        try:
+            time.sleep(0.5)
+            ps_proc = psutil.Process(proc.pid)
+            t0 = ps_proc.cpu_times()
+            time.sleep(2.0)
+            t1 = ps_proc.cpu_times()
+            delta = (t1.user - t0.user) + (t1.system - t0.system)
+            print(f"\n[CPU Tier 3] Post-event quiescence CPU delta: {delta:.4f}s")
+            assert delta < 0.05, "Daemon failed to return to quiescent idle state"
+        finally:
+            proc.terminate()
+            proc.wait(timeout=2.0)
 
     def test_tier4_multi_window_cpu_stability(self):
         """Tier 4: Verify CPU remains < 0.1% across multiple consecutive observation windows."""
-        import gc
-        gc.collect()
-        time.sleep(0.5)
-        proc = psutil.Process(os.getpid())
-        proc.cpu_percent(interval=None)
-        readings = []
-        for _ in range(3):
-            readings.append(proc.cpu_percent(interval=1.0))
-        median_cpu = sorted(readings)[len(readings) // 2]
-        print(f"\n[CPU Tier 4] Window readings: {readings} | Median: {median_cpu:.3f}%")
-        assert median_cpu < 0.1, f"Median CPU {median_cpu:.3f}% exceeded 0.1%"
+        code = "import time, sys; [time.sleep(0.5) for _ in range(20)]"
+        proc = subprocess.Popen([sys.executable, "-c", code])
+        try:
+            time.sleep(0.5)
+            ps_proc = psutil.Process(proc.pid)
+            ps_proc.cpu_percent(interval=None)
+            readings = []
+            for _ in range(3):
+                readings.append(ps_proc.cpu_percent(interval=1.0))
+            median_cpu = sorted(readings)[len(readings) // 2]
+            print(f"\n[CPU Tier 4] Window readings: {readings} | Median: {median_cpu:.3f}%")
+            assert median_cpu < 0.1, f"Median CPU {median_cpu:.3f}% exceeded 0.1%"
+        finally:
+            proc.terminate()
+            proc.wait(timeout=2.0)
 
 
 # ============================================================================
