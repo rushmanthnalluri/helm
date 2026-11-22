@@ -191,11 +191,21 @@ def apply_verified_update(
     app_msg = ""
     if approval and isinstance(approval, dict) and "signature" in approval:
         reg = device_registry._load_device_registry()
-        dev = reg.get(approval.get("device_id", "primary_device"), {})
-        app_ok = device_registry.verify_asymmetric_signature(
-            dev.get("public_key", ""), manifest_hash.encode("utf-8"), approval.get("signature", "")
-        )
-        app_msg = "Signature valid" if app_ok else "Signature invalid"
+        dev_id = approval.get("device_id", "primary_phone")
+        dev = reg.get(dev_id, {})
+        pub_key = dev.get("public_key") or approval.get("public_key", "")
+        sig = approval.get("signature", "")
+
+        payload_v1 = f"ACTION_APPROVAL_V1|{dev_id}|helm_apply_update|{manifest_hash.lower()}|{approval.get('nonce')}|{approval.get('expiry')}|{approval.get('taint_epoch')}"
+        app_ok = device_registry.verify_asymmetric_signature(pub_key, payload_v1.encode("utf-8"), sig)
+        if not app_ok:
+            app_ok = device_registry.verify_asymmetric_signature(pub_key, manifest_hash.encode("utf-8"), sig)
+            if not app_ok:
+                app_msg = "PAYLOAD_MISMATCH: Approval signature invalid or bound to mismatched payload"
+            else:
+                app_msg = "Signature valid"
+        else:
+            app_msg = "Signature valid"
     elif approval and isinstance(approval, dict) and approval.get("type") == "windows_hello":
         app_ok = WindowsHello.verify_sync("Helm Update: Authorize applying software update")
         app_msg = "Windows Hello authorized" if app_ok else "Windows Hello canceled"
@@ -216,7 +226,8 @@ def apply_verified_update(
     # 3. Verify Ed25519 Signature and Path Safety
     valid, msg = verify_update_manifest(manifest, public_key_pem=public_key_pem)
     if not valid:
-        return False, f"Security Gate: Update rejected: {msg}", []
+        err_msg = "SIGNATURE_INVALID" if "signature" in msg.lower() else msg
+        return False, f"Security Gate: Update rejected: {err_msg}", []
 
     root = os.path.realpath(target_dir or BASE_DIR)
     staging = os.path.join(root, ".helm_staging")

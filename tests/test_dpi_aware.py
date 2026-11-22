@@ -113,12 +113,14 @@ class TestDpiClick:
             assert mock_send_input.call_args[0][0] == 3
 
     @patch("ctypes.windll.user32.SendInput", side_effect=RuntimeError("Hardware locked"))
-    @patch("pyautogui.click")
-    def test_dpi_click_fallback_to_pyautogui(self, mock_pyautogui_click, mock_send_input):
-        """Verify dpi_click falls back to pyautogui.click if hardware SendInput fails."""
+    @patch("win32api.SetCursorPos")
+    @patch("win32api.mouse_event")
+    def test_dpi_click_fallback_to_win32api(self, mock_mouse_event, mock_set_cursor, mock_send_input):
+        """Verify dpi_click falls back to native win32api mouse_event if hardware SendInput fails."""
         res = dpi_click(250, 350, button="right")
         assert res is True
-        mock_pyautogui_click.assert_called_once_with(250, 350, button="right")
+        mock_set_cursor.assert_called_once_with((250, 350))
+        assert mock_mouse_event.call_count == 2
 
     def test_click_at_alias(self):
         """Verify click_at calls dpi_click."""

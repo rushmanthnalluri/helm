@@ -56,7 +56,12 @@ class TestBatch36SecurityHardening(unittest.TestCase):
         os.environ["HELM_TEST_ENV"] = "1"
         os.environ["HELM_COMPLETE_MEDIATION"] = "1"
         import kill_switch
-        kill_switch.disengage_kill_switch("EXPLICIT_HUMAN_CONFIRMATION")
+        kill_switch.reset_kill_switch_for_testing()
+        if os.path.exists(helm_supervisor.DIRTY_FLAG_PATH):
+            try:
+                os.remove(helm_supervisor.DIRTY_FLAG_PATH)
+            except Exception:
+                pass
         try:
             with db_utils.get_db() as conn:
                 conn.execute("DELETE FROM approved_actions WHERE caller_id LIKE 'worker_b36%'")
@@ -64,6 +69,15 @@ class TestBatch36SecurityHardening(unittest.TestCase):
                 conn.commit()
         except Exception:
             pass
+
+    def tearDown(self):
+        import kill_switch
+        kill_switch.reset_kill_switch_for_testing()
+        if os.path.exists(helm_supervisor.DIRTY_FLAG_PATH):
+            try:
+                os.remove(helm_supervisor.DIRTY_FLAG_PATH)
+            except Exception:
+                pass
 
     def test_1_envelope_early_exit_paths_guarantee_zero_reserved_steps_and_no_unbound_local(self):
         """Directive 1: Every early return in _handle_propose under active envelope releases reservation without UnboundLocalError."""

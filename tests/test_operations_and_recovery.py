@@ -54,6 +54,8 @@ class TestOperationsAndRecovery(unittest.TestCase):
         kill_switch._KILL_SWITCH_ACTIVE = False
         kill_switch._ENGAGED_REASON = ""
         taint_tracker.clear_all_taints()
+        from tests.phone_testing_keys import enroll_test_device
+        self.phone_priv, self.phone_pub = enroll_test_device("primary_phone")
 
     def test_signed_update_verification_and_atomic_apply(self):
         """Verifies Ed25519 asymmetric signature validation and atomic update application under bound approval."""

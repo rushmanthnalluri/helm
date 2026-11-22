@@ -46,10 +46,26 @@ class TestOpenJarvisIntegration(unittest.TestCase):
         self.store = durable_memory.DurableMemoryStore(self.facts_file)
         durable_memory.set_default_memory_store(self.store)
         taint_tracker.clear_all_taints()
+        import kill_switch, helm_supervisor, action_broker
+        kill_switch._KILL_SWITCH_ACTIVE = False
+        kill_switch._ENGAGED_REASON = ""
+        for p in [helm_supervisor.DIRTY_FLAG_PATH, helm_supervisor.CRASH_HISTORY_PATH]:
+            if os.path.exists(p):
+                try: os.remove(p)
+                except Exception: pass
+        action_broker._GLOBAL_BROKER = None
 
     def tearDown(self):
         durable_memory.set_default_memory_store(None)
         taint_tracker.clear_all_taints()
+        import kill_switch, helm_supervisor, action_broker
+        kill_switch._KILL_SWITCH_ACTIVE = False
+        kill_switch._ENGAGED_REASON = ""
+        for p in [helm_supervisor.DIRTY_FLAG_PATH, helm_supervisor.CRASH_HISTORY_PATH]:
+            if os.path.exists(p):
+                try: os.remove(p)
+                except Exception: pass
+        action_broker._GLOBAL_BROKER = None
         try:
             self.temp_dir.cleanup()
         except Exception:

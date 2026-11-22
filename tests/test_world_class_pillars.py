@@ -143,7 +143,7 @@ class TestIDEBridge:
         assert ctx["ok"] is True
         assert "Python" in ctx["detected_technologies"]
         assert ctx["git"]["is_git"] is True
-        assert ctx["git"]["branch"] == "master"
+        assert ctx["git"]["branch"] in ("main", "master")
 
     def test_git_diff_summary(self):
         diff = helm_ide_bridge.get_git_diff_summary()

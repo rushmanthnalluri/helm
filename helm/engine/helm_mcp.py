@@ -120,12 +120,29 @@ MCP_TOOLS = [
         "name": "helm_get_meeting_notes",
         "description": "Retrieves recent meeting audio transcripts and summaries recorded via WASAPI loopback.",
         "capabilityTier": "READ_ONLY",
+        "returns_untrusted": True,
         "inputSchema": {
             "type": "object",
             "properties": {
                 "limit": {"type": "integer", "description": "Number of meeting sessions (default 3)"}
             },
             "required": []
+        }
+    },
+    {
+        "name": "helm_http_fetch",
+        "description": "Fetch external HTTP content through SSRF-guarded IP-pinned egress. Blocks loopback and cloud metadata endpoints.",
+        "capabilityTier": "WRITE_EXEC",
+        "returns_untrusted": True,
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "url": {"type": "string", "description": "The destination URL to fetch"},
+                "method": {"type": "string", "enum": ["GET", "POST", "HEAD"], "default": "GET"},
+                "headers": {"type": "object", "description": "Optional HTTP headers"},
+                "timeout_sec": {"type": "number", "default": 5.0}
+            },
+            "required": ["url"]
         }
     },
     {
@@ -281,6 +298,7 @@ MCP_TOOLS = [
         "name": "helm_assistant_timeline",
         "description": "Retrieves the unified assistant timeline and 'what did I miss?' summary.",
         "capabilityTier": "READ_ONLY",
+        "returns_untrusted": True,
         "inputSchema": {
             "type": "object",
             "properties": {"hours": {"type": "integer"}},
@@ -331,8 +349,159 @@ MCP_TOOLS = [
             "properties": {},
             "required": []
         }
+    },
+    {
+        "name": "helm_list_skills",
+        "description": "Lists all installed Agent Skills.",
+        "capabilityTier": "READ_ONLY",
+        "returns_untrusted": False,
+        "inputSchema": {
+            "type": "object",
+            "properties": {},
+            "required": []
+        }
+    },
+    {
+        "name": "helm_read_skill",
+        "description": "Reads instructions of an installed Agent Skill.",
+        "capabilityTier": "READ_ONLY",
+        "returns_untrusted": True,
+        "inputSchema": {
+            "type": "object",
+            "properties": {"name": {"type": "string"}},
+            "required": ["name"]
+        }
+    },
+    {
+        "name": "helm_save_layout_profile",
+        "description": "Saves the current desktop window positions as a named profile.",
+        "capabilityTier": "REVERSIBLE",
+        "inputSchema": {
+            "type": "object",
+            "properties": {"name": {"type": "string"}, "description": {"type": "string"}},
+            "required": ["name"]
+        }
+    },
+    {
+        "name": "helm_apply_layout_profile",
+        "description": "Restores window positions from a named layout profile.",
+        "capabilityTier": "REVERSIBLE",
+        "inputSchema": {
+            "type": "object",
+            "properties": {"name": {"type": "string"}},
+            "required": ["name"]
+        }
+    },
+    {
+        "name": "helm_list_layout_profiles",
+        "description": "Lists all saved desktop layout profiles.",
+        "capabilityTier": "READ_ONLY",
+        "inputSchema": {
+            "type": "object",
+            "properties": {},
+            "required": []
+        }
+    },
+    {
+        "name": "helm_notarize_file",
+        "description": "Notarizes a file with cryptographic hash.",
+        "capabilityTier": "WRITE_EXEC",
+        "inputSchema": {
+            "type": "object",
+            "properties": {"path": {"type": "string"}},
+            "required": ["path"]
+        }
+    },
+    {
+        "name": "helm_verify_file",
+        "description": "Verifies a file against its notarized baseline.",
+        "capabilityTier": "READ_ONLY",
+        "inputSchema": {
+            "type": "object",
+            "properties": {"path": {"type": "string"}},
+            "required": ["path"]
+        }
+    },
+    {
+        "name": "helm_start_focus_mode",
+        "description": "Activates distraction-free focus mode.",
+        "capabilityTier": "REVERSIBLE",
+        "inputSchema": {
+            "type": "object",
+            "properties": {"duration_minutes": {"type": "number"}},
+            "required": []
+        }
+    },
+    {
+        "name": "helm_stop_focus_mode",
+        "description": "Deactivates focus mode.",
+        "capabilityTier": "REVERSIBLE",
+        "inputSchema": {
+            "type": "object",
+            "properties": {},
+            "required": []
+        }
+    },
+    {
+        "name": "helm_get_focus_status",
+        "description": "Gets current focus mode status.",
+        "capabilityTier": "READ_ONLY",
+        "inputSchema": {
+            "type": "object",
+            "properties": {},
+            "required": []
+        }
+    },
+    {
+        "name": "helm_get_network_activity",
+        "description": "Generates a network activity summary report.",
+        "capabilityTier": "READ_ONLY",
+        "inputSchema": {
+            "type": "object",
+            "properties": {},
+            "required": []
+        }
+    },
+    {
+        "name": "helm_generate_retrospective",
+        "description": "Generates a workstation retrospective summary.",
+        "capabilityTier": "READ_ONLY",
+        "inputSchema": {
+            "type": "object",
+            "properties": {"lookback_hours": {"type": "number"}},
+            "required": []
+        }
     }
 ]
+
+def _sync_registry_tools():
+    """Sync tools registered in agent_tools.build_full_registry into MCP_TOOLS."""
+    try:
+        import agent_tools
+        reg = agent_tools.build_full_registry()
+        existing_names = {t["name"] for t in MCP_TOOLS}
+        for name, spec in reg._tools.items():
+            if name not in existing_names:
+                tier = getattr(spec, "capability_tier", None) or getattr(spec, "tier", "READ_ONLY")
+                if tier == "CONSEQUENTIAL":
+                    cap_tier = "WRITE_EXEC"
+                elif tier in ("SENSITIVE_READ", "READ_ONLY", "REVERSIBLE"):
+                    cap_tier = tier
+                else:
+                    cap_tier = "WRITE_EXEC"
+
+                MCP_TOOLS.append({
+                    "name": spec.name,
+                    "description": spec.description,
+                    "capabilityTier": cap_tier,
+                    "inputSchema": getattr(spec, "parameters", None) or {"type": "object", "properties": {}, "required": []},
+                    "returns_untrusted": getattr(spec, "returns_untrusted", False),
+                })
+                existing_names.add(name)
+    except Exception as e:
+        logger.debug("Failed to sync agent_tools registry into MCP_TOOLS: %s", e)
+
+_sync_registry_tools()
 
 def wrap_untrusted_content_with_nonce(text, source="External"):
     """Wraps scraped external text in dynamic single-use nonce delimiters to prevent prompt injection."""
@@ -515,7 +684,20 @@ def execute_mcp_tool(name, arguments, caller_id="mcp_client", client_token=None)
                     dur = s.get('duration_formatted') or f"{int(s.get('duration_seconds', 0) // 60)}m"
                     ts = s.get('date_str') or time.strftime("%Y-%m-%d %H:%M", time.localtime(s.get('started_at', time.time())))
                     lines.append(f"### {s.get('title', 'Meeting')} ({ts}, {dur})\n{s.get('summary', '')}")
-                output = "\n\n".join(lines)
+                raw_notes = "\n\n".join(lines)
+                output = wrap_untrusted_content_with_nonce(raw_notes, source="Meeting Transcripts")
+
+        elif name in ("helm_http_fetch", "http_fetch"):
+            import helm_ssrf
+            u = arguments.get("url", "")
+            m = arguments.get("method", "GET").upper()
+            hdrs = arguments.get("headers") or {}
+            tmo = float(arguments.get("timeout_sec", 5.0))
+            ok_f, code_f, body_f = helm_ssrf.pinned_fetch(u, method=m, headers=hdrs, timeout_sec=tmo)
+            if not ok_f:
+                output = f"Fetch failed (status {code_f}): {body_f}"
+            else:
+                output = wrap_untrusted_content_with_nonce(body_f, source=f"HTTP Fetch: {u}")
 
         elif name == "helm_list_windows":
             q = arguments.get("filter_query", "")
@@ -643,7 +825,8 @@ def execute_mcp_tool(name, arguments, caller_id="mcp_client", client_token=None)
         elif name in ("helm_assistant_timeline", "assistant_timeline"):
             import assistant_timeline
             h = int(arguments.get("hours", 4))
-            output = assistant_timeline.get_what_did_i_miss_summary(lookback_hours=h)
+            raw_tl = assistant_timeline.get_what_did_i_miss_summary(lookback_hours=h)
+            output = wrap_untrusted_content_with_nonce(raw_tl, source="Assistant Timeline")
 
         elif name in ("helm_safe_command", "execute_safe_command"):
             cmd = arguments.get("command", "")
@@ -671,9 +854,93 @@ def execute_mcp_tool(name, arguments, caller_id="mcp_client", client_token=None)
             facts = store.list_facts()
             output = json.dumps(facts, indent=2, ensure_ascii=False)
 
+        elif name in ("helm_list_skills", "list_skills"):
+            import helm_skills
+            skills = helm_skills.list_skills()
+            output = json.dumps(skills, indent=2)
+
+        elif name in ("helm_read_skill", "read_skill"):
+            import helm_skills
+            skill_name = arguments.get("name", "")
+            output = helm_skills.read_skill(skill_name)
+
+        elif name in ("helm_save_layout_profile", "save_layout_profile"):
+            import helm_layout_profiles
+            ok, msg = helm_layout_profiles.save_profile(arguments.get("name", ""), arguments.get("description", ""))
+            output = msg
+
+        elif name in ("helm_apply_layout_profile", "apply_layout_profile"):
+            import helm_layout_profiles
+            ok, msg = helm_layout_profiles.apply_profile(arguments.get("name", ""))
+            output = msg
+
+        elif name in ("helm_list_layout_profiles", "list_layout_profiles"):
+            import helm_layout_profiles
+            profiles = helm_layout_profiles.list_profiles()
+            output = json.dumps(profiles, indent=2)
+
+        elif name in ("helm_notarize_file", "notarize_file"):
+            import helm_file_witness
+            res = helm_file_witness.notarize_file(arguments.get("path", ""))
+            output = json.dumps(res, indent=2)
+
+        elif name in ("helm_verify_file", "verify_file"):
+            import helm_file_witness
+            res = helm_file_witness.verify_file(arguments.get("path", ""))
+            output = json.dumps(res, indent=2)
+
+        elif name in ("helm_start_focus_mode", "start_focus_mode"):
+            import helm_focus_mode
+            dur = float(arguments.get("duration_minutes", 60.0))
+            res = helm_focus_mode.start_focus_mode(duration_minutes=dur)
+            output = json.dumps(res, indent=2)
+
+        elif name in ("helm_stop_focus_mode", "stop_focus_mode"):
+            import helm_focus_mode
+            res = helm_focus_mode.stop_focus_mode()
+            output = json.dumps(res, indent=2)
+
+        elif name in ("helm_get_focus_status", "get_focus_status"):
+            import helm_focus_mode
+            res = helm_focus_mode.get_focus_status()
+            output = json.dumps(res, indent=2)
+
+        elif name in ("helm_get_network_activity", "get_network_activity"):
+            import helm_netstat
+            output = helm_netstat.format_network_report()
+
+        elif name in ("helm_generate_retrospective", "generate_retrospective"):
+            import helm_retrospective
+            hours = float(arguments.get("lookback_hours", 24.0))
+            output = helm_retrospective.generate_retrospective_markdown(lookback_hours=hours)
+
+        elif name in ("helm_read_attachment", "read_attachment"):
+            import helm_attachments
+            res = helm_attachments.read_attachment(
+                arguments.get("attachment_id", ""),
+                pages=arguments.get("pages"),
+                find=arguments.get("find"),
+            )
+            output = json.dumps(res, indent=2)
+
         else:
-            decision = "DENY_UNKNOWN"
-            output = f"Error: Unknown tool '{name}'"
+            try:
+                import agent_tools
+                reg = agent_tools.build_full_registry()
+                if name in reg._tools:
+                    res = reg.execute(name, arguments, caller_id=caller_id)
+                    if isinstance(res, dict) and "data" in res:
+                        output = json.dumps(res["data"], indent=2) if not isinstance(res["data"], str) else res["data"]
+                    elif isinstance(res, dict) and "error" in res:
+                        output = f"Error: {res['error']}"
+                    else:
+                        output = json.dumps(res, indent=2) if not isinstance(res, str) else res
+                else:
+                    decision = "DENY_UNKNOWN"
+                    output = f"Error: Unknown tool '{name}'"
+            except Exception as e:
+                decision = "DENY_UNKNOWN"
+                output = f"Error: Unknown tool '{name}': {e}"
 
     except Exception as e:
         decision = "ERROR"

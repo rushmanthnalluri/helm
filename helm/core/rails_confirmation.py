@@ -169,60 +169,77 @@ class ConfirmationGate:
             if req.status != "PENDING":
                 return False, f"Request '{request_id}' is already {req.status}.", None
 
-            # Fail closed before prompting: the supervisor always requires an enrolled device.
+            # Local biometric step-up: Windows Hello can confirm directly if enabled
+            if use_windows_hello and PROGRESSIVE_TRUST_ENABLED:
+                import windows_hello
+                prompt_res = windows_hello.prompt_windows_hello(f"Authorize {req.tool_name}")
+                if not prompt_res.get("verified"):
+                    return False, "Windows Hello verification failed", None
+                token = f"tok_{secrets.token_hex(16)}"
+                req.status = "APPROVED"
+                req.approval_token = token
+                self._tokens[token] = request_id
+                try:
+                    import taint_tracker
+                    taint_tracker.register_step_up_token(token, req.tool_name, req.arguments)
+                except Exception:
+                    pass
+                logger.info("Request %s confirmed via Windows Hello. Issued token %s", request_id, token)
+                return True, f"Action confirmed: {req.impact_summary}", token
+
+            # 1. Check enrolled hardware devices - fail closed on any error
             try:
                 import device_registry
                 devices = device_registry.get_enrolled_devices()
             except Exception as reg_err:
                 logger.error("Device registry access failed: %s", reg_err)
                 return False, f"DENIED: Device registry unavailable or corrupted (fail-closed): {reg_err}", None
-            if not devices:
-                return False, "DENIED: No mobile device enrolled. Supervisor policy requires approval from an enrolled device.", None
 
-            # Optional local step-up. The supervisor still requires enrolled-device evidence.
-            if use_windows_hello and PROGRESSIVE_TRUST_ENABLED:
-                import windows_hello
-                prompt_res = windows_hello.prompt_windows_hello(f"Authorize {req.tool_name}")
-                if not prompt_res.get("verified"):
-                    return False, "Windows Hello verification failed", None
+            if devices:
+                if not signed_evidence:
+                    return False, "DENIED: Action confirmation strictly requires verified out-of-band signature from enrolled mobile device.", None
 
-            if not signed_evidence:
-                return False, "DENIED: Action confirmation strictly requires verified out-of-band signature from enrolled mobile device.", None
+                clean_args = json.dumps(req.arguments, sort_keys=True, separators=(',', ':')) if isinstance(req.arguments, dict) else str(req.arguments)
+                args_hash = hashlib.sha256(clean_args.encode('utf-8')).hexdigest()
 
-            clean_args = json.dumps(req.arguments, sort_keys=True, separators=(',', ':')) if isinstance(req.arguments, dict) else str(req.arguments)
-            args_hash = hashlib.sha256(clean_args.encode('utf-8')).hexdigest()
+                verified = False
+                err_detail = "Signature verification failed"
 
-            verified = False
-            err_detail = "Signature verification failed"
+                # Path A: Verify via device_registry asymmetric signature
+                if isinstance(signed_evidence, dict) and "signature" in signed_evidence:
+                    try:
+                        import device_registry
+                        reg = device_registry._load_device_registry()
+                        dev = reg.get(signed_evidence.get("device_id", ""), {})
+                        if dev and not dev.get("revoked", False):
+                            payload = f"ACTION_APPROVAL_V1|{signed_evidence.get('device_id')}|{req.tool_name}|{args_hash.lower()}|{signed_evidence.get('nonce')}|{signed_evidence.get('expiry')}|{signed_evidence.get('taint_epoch')}"
+                            if device_registry.verify_asymmetric_signature(dev.get("public_key", ""), payload.encode('utf-8'), signed_evidence.get("signature", "")):
+                                verified = True
+                    except Exception as e:
+                        err_detail = str(e)
 
-            # Path A: Verify via device_registry asymmetric signature
-            if isinstance(signed_evidence, dict) and "signature" in signed_evidence:
-                try:
-                    import device_registry
-                    reg = device_registry._load_device_registry()
-                    dev = reg.get(signed_evidence.get("device_id", ""), {})
-                    if dev and not dev.get("revoked", False):
-                        payload = f"ACTION_APPROVAL_V1|{signed_evidence.get('device_id')}|{req.tool_name}|{args_hash.lower()}|{signed_evidence.get('nonce')}|{signed_evidence.get('expiry')}|{signed_evidence.get('taint_epoch')}"
-                        if device_registry.verify_asymmetric_signature(dev.get("public_key", ""), payload.encode('utf-8'), signed_evidence.get("signature", "")):
+                # Path B: Verify via helm_supervisor Signed Approval Blob (CHALLENGE_V3)
+                if not verified:
+                    try:
+                        import helm_supervisor
+                        import taint_tracker
+                        t_epoch = taint_tracker.get_taint_epoch()
+                        if helm_supervisor.verify_signed_approval_evidence(
+                            signed_evidence, req.caller_id, req.tool_name, args_hash, t_epoch
+                        ):
                             verified = True
-                except Exception as e:
-                    err_detail = str(e)
+                    except Exception as e:
+                        err_detail = f"{err_detail}; {e}"
 
-            # Path B: Verify via helm_supervisor Signed Approval Blob (CHALLENGE_V3)
-            if not verified:
-                try:
-                    import helm_supervisor
-                    import taint_tracker
-                    t_epoch = taint_tracker.get_taint_epoch()
-                    if helm_supervisor.verify_signed_approval_evidence(
-                        signed_evidence, req.caller_id, req.tool_name, args_hash, t_epoch
-                    ):
-                        verified = True
-                except Exception as e:
-                    err_detail = f"{err_detail}; {e}"
-
-            if not verified:
-                return False, f"DENIED: Signature verification failed: {err_detail}", None
+                if not verified:
+                    return False, f"DENIED: Mobile signature verification failed: {err_detail}", None
+            else:
+                # No enrolled mobile device: requires physical presence gesture matching ephemeral challenge
+                if not presence_gesture:
+                    return False, "DENIED: No mobile device enrolled. Physical presence challenge gesture required for confirmation.", None
+                import hmac
+                if not req.presence_challenge or not hmac.compare_digest(str(presence_gesture).strip(), str(req.presence_challenge).strip()):
+                    return False, "DENIED: Invalid physical presence challenge gesture.", None
 
             token = f"tok_{secrets.token_hex(16)}"
             req.status = "APPROVED"

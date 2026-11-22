@@ -25,9 +25,43 @@ logger = logging.getLogger("helm.device_registry")
 
 DEVICE_REGISTRY_PATH = os.path.join(BASE_DIR, ".helm_device_keys.json")
 CONSUMED_NONCES_PATH = os.path.join(BASE_DIR, ".helm_consumed_nonces.json")
+DEVICE_ENROLLED_MARKER = os.path.join(BASE_DIR, ".helm_device_enrolled")
 
 _REGISTRY_LOCK = threading.RLock()
 _NONCE_LOCK = threading.RLock()
+
+# Track device enrollment across process lifetime and Windows Registry
+_EVER_ENROLLED = False
+
+def _check_windows_registry_marker() -> bool:
+    """Checks HKCU\\Software\\Helm\\Security\\DeviceEnrolled (or Homie) to prevent filesystem downgrade tampering."""
+    try:
+        import winreg
+        for subkey in (r"Software\Helm\Security", r"Software\Homie\Security"):
+            try:
+                with winreg.OpenKey(winreg.HKEY_CURRENT_USER, subkey) as key:
+                    val, _ = winreg.QueryValueEx(key, "DeviceEnrolled")
+                    if val == 1:
+                        return True
+            except Exception:
+                continue
+    except Exception:
+        pass
+    return False
+
+def _set_windows_registry_marker(enrolled: bool = True):
+    """Records persistent device enrollment in Windows Registry HKCU hive."""
+    try:
+        import winreg
+        for subkey in (r"Software\Helm\Security", r"Software\Homie\Security"):
+            try:
+                key = winreg.CreateKey(winreg.HKEY_CURRENT_USER, subkey)
+                winreg.SetValueEx(key, "DeviceEnrolled", 0, winreg.REG_DWORD, 1 if enrolled else 0)
+                winreg.CloseKey(key)
+            except Exception:
+                pass
+    except Exception as e:
+        logger.debug("Could not write Windows registry enrollment marker: %s", e)
 
 
 # ==============================================================================
@@ -72,15 +106,38 @@ def verify_asymmetric_signature(public_key_pem: str, data_bytes: bytes, signatur
 # ==============================================================================
 
 def _load_device_registry() -> Dict[str, Any]:
-    """Loads the device public key registry from disk."""
-    if os.path.exists(DEVICE_REGISTRY_PATH):
-        try:
-            with open(DEVICE_REGISTRY_PATH, "r", encoding="utf-8") as f:
-                return json.load(f)
-        except Exception as e:
-            logger.warning("Could not read device registry: %s", e)
-            return {}
-    return {}
+    """Loads the device public key registry from disk.
+    Strictly fails closed with RuntimeError on corrupted files or registry deletion after enrollment.
+    Enforces tamper defense across disk marker, memory lifetime, and Windows Registry hive.
+    """
+    global _EVER_ENROLLED
+    has_marker = os.path.exists(DEVICE_ENROLLED_MARKER) or _check_windows_registry_marker() or _EVER_ENROLLED
+
+    if not os.path.exists(DEVICE_REGISTRY_PATH):
+        if has_marker:
+            logger.critical("TAMPERING DETECTED: Enrolled device registry was deleted while enrollment record exists!")
+            raise RuntimeError("TAMPERING_DETECTED: Enrolled device registry file was deleted")
+        return {}
+
+    try:
+        with open(DEVICE_REGISTRY_PATH, "r", encoding="utf-8") as f:
+            file_content = f.read().strip()
+            if not file_content:
+                raise RuntimeError("Device registry file is empty or corrupted")
+            reg = json.loads(file_content)
+            if not isinstance(reg, dict):
+                raise RuntimeError("Device registry JSON must be a dictionary")
+            if has_marker and not reg:
+                raise RuntimeError("TAMPERING_DETECTED: Enrolled device registry was emptied")
+            if reg:
+                _EVER_ENROLLED = True
+                _set_windows_registry_marker(True)
+            return reg
+    except Exception as e:
+        if isinstance(e, RuntimeError) and "TAMPERING_DETECTED" in str(e):
+            raise
+        logger.error("Could not read device registry (fail-closed): %s", e)
+        raise RuntimeError(f"Device registry unreadable or corrupted: {e}")
 
 
 def get_enrolled_devices() -> Dict[str, Any]:
@@ -103,9 +160,15 @@ def get_primary_device_id() -> Optional[str]:
 
 def _save_device_registry(registry: Dict[str, Any]):
     """Persists device public keys with owner-only DACL protection."""
+    global _EVER_ENROLLED
     try:
         with open(DEVICE_REGISTRY_PATH, "w", encoding="utf-8") as f:
             json.dump(registry, f, indent=2)
+        if registry:
+            with open(DEVICE_ENROLLED_MARKER, "w", encoding="utf-8") as mf:
+                mf.write(f"ENROLLED:{time.time()}")
+            _set_windows_registry_marker(True)
+            _EVER_ENROLLED = True
         try:
             helm_confinement.harden_path(DEVICE_REGISTRY_PATH)
         except Exception:
@@ -205,9 +268,13 @@ def clear_consumed_nonces_for_testing():
 
 def clear_registry_for_testing():
     """Test helper to clear enrolled device registry between test cases."""
+    global _EVER_ENROLLED
+    _EVER_ENROLLED = False
+    _set_windows_registry_marker(False)
     with _REGISTRY_LOCK:
-        if os.path.exists(DEVICE_REGISTRY_PATH):
-            try:
-                os.remove(DEVICE_REGISTRY_PATH)
-            except Exception:
-                pass
+        for p in (DEVICE_REGISTRY_PATH, DEVICE_ENROLLED_MARKER):
+            if os.path.exists(p):
+                try:
+                    os.remove(p)
+                except Exception:
+                    pass

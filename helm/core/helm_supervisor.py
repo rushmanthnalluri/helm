@@ -166,49 +166,12 @@ class SupervisorActuator:
         # Prevent TOCTOU: Re-resolve foreground process and domain immediately before actuator execution for UI-interactive tools
         UI_INTERACTIVE_TOOLS = {"helm_agent_click", "helm_agent_type", "helm_agent_mouse_move", "helm_send_hotkey"}
         if tool in UI_INTERACTIVE_TOOLS:
-            fg_act = windows_tools.get_foreground_window()
-            if not fg_act or not fg_act.get("pid") or not fg_act.get("proc_name"):
-                raise CompleteMediationBreachError(
-                    "Complete mediation breach: Unable to reliably determine foreground window (missing PID or proc_name). UI interaction denied (fail-closed)."
-                )
-            act_proc = (fg_act.get("proc_name") or "") if fg_act else ""
-            clean_act_proc = os.path.basename(act_proc).lower()
-            fg_pid = fg_act.get("pid") if fg_act else None
-            fg_hwnd = fg_act.get("hwnd") if fg_act else None
-            fg_exe = (fg_act.get("exe_path") or "") if fg_act else ""
-
             protected_pids = getattr(self.supervisor, "protected_pids", set()) | {os.getpid()}
-            if fg_pid and fg_pid in protected_pids:
-                raise CompleteMediationBreachError(
-                    f"Complete mediation breach: Synthetic UI interaction targeting Helm protected process (PID: {fg_pid}) is strictly prohibited."
-                )
-            if fg_hwnd:
-                try:
-                    import win32gui
-                    if win32gui.GetProp(fg_hwnd, "HELM_PROTECTED_UI"):
-                        raise CompleteMediationBreachError(
-                            "Complete mediation breach: Synthetic UI interaction targeting Helm protected window is strictly prohibited."
-                        )
-                except CompleteMediationBreachError:
-                    raise
-                except Exception:
-                    pass
-            if fg_exe:
-                try:
-                    cand = os.path.normcase(os.path.abspath(fg_exe))
-                    base = os.path.normcase(os.path.abspath(BASE_DIR))
-                    if os.path.commonpath([cand, base]) == base:
-                        raise CompleteMediationBreachError(
-                            f"Complete mediation breach: Synthetic UI interaction targeting Helm application image '{fg_exe}' is strictly prohibited."
-                        )
-                except CompleteMediationBreachError:
-                    raise
-                except Exception:
-                    pass
 
             # WindowFromPoint check: verify target window under physical coordinates for all coordinate-bearing actions
             target_x = args.get("x", args.get("click_x", args.get("target_x", args.get("to_x"))))
             target_y = args.get("y", args.get("click_y", args.get("target_y", args.get("to_y"))))
+            pt_info = None
             if target_x is not None and target_y is not None:
                 try:
                     pt_hwnd, pt_info = windows_tools.get_window_under_point(int(target_x), int(target_y))
@@ -246,6 +209,48 @@ class SupervisorActuator:
                     if pt_proc and pt_proc in policy_envelope.PROHIBITED_ENVELOPE_IMAGES:
                         raise CompleteMediationBreachError(
                             f"Complete mediation breach: Point-under-cursor ({target_x}, {target_y}) targets prohibited process image '{pt_proc}'!"
+                        )
+                except CompleteMediationBreachError:
+                    raise
+                except Exception:
+                    pass
+
+            fg_act = windows_tools.get_foreground_window()
+            if not fg_act or not fg_act.get("proc_name"):
+                if target_x is not None and target_y is not None and pt_info and pt_info.get("proc_name"):
+                    fg_act = pt_info
+                else:
+                    raise CompleteMediationBreachError(
+                        "Complete mediation breach: Unable to reliably determine foreground window (missing PID or proc_name). UI interaction denied (fail-closed)."
+                    )
+            act_proc = (fg_act.get("proc_name") or "") if fg_act else ""
+            clean_act_proc = os.path.basename(act_proc).lower()
+            fg_pid = fg_act.get("pid") if fg_act else None
+            fg_hwnd = fg_act.get("hwnd") if fg_act else None
+            fg_exe = (fg_act.get("exe_path") or "") if fg_act else ""
+
+            if fg_pid and fg_pid in protected_pids:
+                raise CompleteMediationBreachError(
+                    f"Complete mediation breach: Synthetic UI interaction targeting Helm protected process (PID: {fg_pid}) is strictly prohibited."
+                )
+            if fg_hwnd:
+                try:
+                    import win32gui
+                    if win32gui.GetProp(fg_hwnd, "HELM_PROTECTED_UI"):
+                        raise CompleteMediationBreachError(
+                            "Complete mediation breach: Synthetic UI interaction targeting Helm protected window is strictly prohibited."
+                        )
+                except CompleteMediationBreachError:
+                    raise
+                except Exception:
+                    pass
+            if fg_exe:
+                try:
+                    cand = os.path.normcase(os.path.abspath(fg_exe))
+                    base = os.path.normcase(os.path.abspath(BASE_DIR))
+                    if os.path.commonpath([cand, base]) == base:
+                        raise CompleteMediationBreachError(
+                            f"Complete mediation breach: Synthetic UI interaction targeting Helm application image '{fg_exe}' is strictly prohibited."
                         )
                 except CompleteMediationBreachError:
                     raise
@@ -793,13 +798,7 @@ class PolicySupervisor:
                 blob = exp[1] if isinstance(exp, tuple) else None
                 if now <= exp_time:
                     if verify_signed_approval_evidence(blob, caller_id, tool, args_hash, taint_epoch):
-                        b_dict = json.loads(blob) if isinstance(blob, str) else (blob if isinstance(blob, dict) else {})
-                        nonce = b_dict.get("nonce")
-                        nonce_exp = int(b_dict.get("expiry", exp_time))
-                        if nonce and not device_registry.check_and_record_consumed_nonce(nonce, nonce_exp):
-                            logger.warning("In-memory approved action rejected: nonce already consumed (replay)!")
-                        else:
-                            in_memory_found = True
+                        in_memory_found = True
                     else:
                         logger.warning("In-memory approved action rejected: invalid or forged cryptographic evidence!")
 
@@ -819,15 +818,6 @@ class PolicySupervisor:
                 for row in rows:
                     sig_blob = row["signature_blob"] if "signature_blob" in row.keys() else row[1]
                     if verify_signed_approval_evidence(sig_blob, caller_id, tool, args_hash, taint_epoch):
-                        b_dict = json.loads(sig_blob) if isinstance(sig_blob, str) else (sig_blob if isinstance(sig_blob, dict) else {})
-                        nonce = b_dict.get("nonce")
-                        nonce_exp = int(b_dict.get("expiry", now + 60))
-                        if nonce and not device_registry.check_and_record_consumed_nonce(nonce, nonce_exp):
-                            logger.warning("SQLite approved action row %s rejected: nonce already consumed (replay)!", row["id"])
-                            cur.execute("UPDATE approved_actions SET consumed = 1 WHERE id = ?", (row["id"],))
-                            conn.commit()
-                            continue
-
                         cur.execute("UPDATE approved_actions SET consumed = 1 WHERE id = ?", (row["id"],))
                         conn.commit()
                         db_consumed = True

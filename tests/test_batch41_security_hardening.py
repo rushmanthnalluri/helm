@@ -42,6 +42,21 @@ class TestBatch41SecurityHardening(unittest.TestCase):
 
     def setUp(self):
         os.environ["HELM_TEST_ENV"] = "1"
+        import kill_switch
+        kill_switch.reset_kill_switch_for_testing()
+        for p in [helm_supervisor.DIRTY_FLAG_PATH, helm_supervisor.CRASH_HISTORY_PATH]:
+            if os.path.exists(p):
+                try: os.remove(p)
+                except Exception: pass
+        device_registry.clear_consumed_nonces_for_testing()
+
+    def tearDown(self):
+        import kill_switch
+        kill_switch.reset_kill_switch_for_testing()
+        for p in [helm_supervisor.DIRTY_FLAG_PATH, helm_supervisor.CRASH_HISTORY_PATH]:
+            if os.path.exists(p):
+                try: os.remove(p)
+                except Exception: pass
         device_registry.clear_consumed_nonces_for_testing()
 
     def test_1_verified_mobile_signature_strictly_required_when_device_enrolled(self):

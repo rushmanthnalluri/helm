@@ -546,6 +546,7 @@ def dpi_click(x: int, y: int, button: str = "left") -> bool:
     3. Falls back to pyautogui.click(x, y) if DPI mapping or SendInput fails.
     """
     enable_dpi_awareness()
+    import win32api, win32con
     try:
         phys_x, phys_y = DPIAwareCoords.logical_to_physical(x, y)
 
@@ -612,7 +613,6 @@ def dpi_click(x: int, y: int, button: str = "left") -> bool:
     except Exception as e:
         logger.debug("DPI-aware click failed: %s", e)
         try:
-            import win32api, win32con
             win32api.SetCursorPos((x, y))
             btn_down = win32con.MOUSEEVENTF_RIGHTDOWN if button == "right" else win32con.MOUSEEVENTF_LEFTDOWN
             btn_up = win32con.MOUSEEVENTF_RIGHTUP if button == "right" else win32con.MOUSEEVENTF_LEFTUP

@@ -236,10 +236,17 @@ class MacroRegistry:
 
         if approval and isinstance(approval, dict) and "signature" in approval:
             reg = device_registry._load_device_registry()
-            dev = reg.get(approval.get("device_id", "primary_phone"), {})
-            app_ok = device_registry.verify_asymmetric_signature(
-                dev.get("public_key", ""), macro_canonical_hash.encode("utf-8"), approval.get("signature", "")
-            )
+            dev_id = approval.get("device_id", "primary_phone")
+            dev = reg.get(dev_id, {})
+            pub_key = dev.get("public_key", "")
+            sig = approval.get("signature", "")
+
+            # Verify against canonical ACTION_APPROVAL_V1 payload
+            payload_v1 = f"ACTION_APPROVAL_V1|{dev_id}|helm_compile_macro|{macro_canonical_hash.lower()}|{approval.get('nonce')}|{approval.get('expiry')}|{approval.get('taint_epoch')}"
+            app_ok = device_registry.verify_asymmetric_signature(pub_key, payload_v1.encode("utf-8"), sig)
+            if not app_ok:
+                # Fallback to direct raw hash
+                app_ok = device_registry.verify_asymmetric_signature(pub_key, macro_canonical_hash.encode("utf-8"), sig)
             app_msg = "Signature valid" if app_ok else "Signature invalid"
         elif WindowsHello.is_available():
             app_ok = WindowsHello.verify_sync(f"Helm Macro: Authorize compiling '{clean_name}'")

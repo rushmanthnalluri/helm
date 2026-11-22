@@ -504,7 +504,7 @@ def build_default_registry() -> ToolRegistry:
             "required": ["attachment_id"]
         },
         capability_tier="READ_ONLY",
-        runner=lambda args, caller_id: _run_broker_tool("helm_read_attachment", args, caller_id),
+        runner=lambda args, caller_id: _run_read_attachment(args, caller_id),
         returns_untrusted=True,
         egress="none",
         approval="none",
@@ -760,6 +760,18 @@ def _run_skill_read(args: dict[str, Any], caller_id: str) -> str:
     import helm_skills
 
     return helm_skills.render_skill_instructions(args["name"], reject_injection=True)
+
+
+def _run_read_attachment(args: dict[str, Any], caller_id: str) -> dict[str, Any]:
+    import helm_attachments
+    res = helm_attachments.read_attachment(
+        args.get("attachment_id", ""),
+        pages=args.get("pages"),
+        find=args.get("find"),
+    )
+    if isinstance(res, dict) and "data" not in res:
+        res["data"] = res.get("first_sections") or res.get("sections") or res.get("summary") or res
+    return res
 
 
 def _run_briefing_tool(args: dict[str, Any], caller_id: str) -> dict[str, Any]:

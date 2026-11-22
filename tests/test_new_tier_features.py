@@ -52,31 +52,39 @@ class TestNewTierFeatures(unittest.TestCase):
         initial_list = helm_layout_profiles.list_profiles()
         self.assertEqual(len(initial_list), 0)
 
-        # Save profile
-        ok, msg = helm_layout_profiles.save_profile("sprint_coding", "Sprint layout")
-        self.assertTrue(ok)
-        self.assertIn("sprint_coding", msg)
+        mock_win = [{
+            "hwnd": 99999,
+            "proc_name": "notepad.exe",
+            "title": "Untitled - Notepad",
+            "rect": (100, 100, 900, 700)
+        }]
+        with unittest.mock.patch("windows_tools.find_windows", return_value=mock_win), \
+             unittest.mock.patch("windows_tools.get_monitors", return_value=[{"rect": (0, 0, 1920, 1080)}]):
+            # Save profile
+            ok, msg = helm_layout_profiles.save_profile("sprint_coding", "Sprint layout")
+            self.assertTrue(ok)
+            self.assertIn("sprint_coding", msg)
 
-        # List profiles
-        profiles = helm_layout_profiles.list_profiles()
-        self.assertEqual(len(profiles), 1)
-        self.assertEqual(profiles[0]["name"], "sprint_coding")
+            # List profiles
+            profiles = helm_layout_profiles.list_profiles()
+            self.assertEqual(len(profiles), 1)
+            self.assertEqual(profiles[0]["name"], "sprint_coding")
 
-        # Get profile details
-        p = helm_layout_profiles.get_profile("sprint_coding")
-        self.assertIsNotNone(p)
-        self.assertEqual(p["name"], "sprint_coding")
-        self.assertGreater(p["window_count"], 0)
+            # Get profile details
+            p = helm_layout_profiles.get_profile("sprint_coding")
+            self.assertIsNotNone(p)
+            self.assertEqual(p["name"], "sprint_coding")
+            self.assertGreater(p["window_count"], 0)
 
-        # Apply profile
-        ok, msg, matched = helm_layout_profiles.apply_profile("sprint_coding")
-        self.assertTrue(ok)
-        self.assertIn("sprint_coding", msg)
+            # Apply profile
+            ok, msg, matched = helm_layout_profiles.apply_profile("sprint_coding")
+            self.assertTrue(ok)
+            self.assertIn("sprint_coding", msg)
 
-        # Delete profile
-        ok, msg = helm_layout_profiles.delete_profile("sprint_coding")
-        self.assertTrue(ok)
-        self.assertEqual(len(helm_layout_profiles.list_profiles()), 0)
+            # Delete profile
+            ok, msg = helm_layout_profiles.delete_profile("sprint_coding")
+            self.assertTrue(ok)
+            self.assertEqual(len(helm_layout_profiles.list_profiles()), 0)
 
     def test_2_file_witness_integrity_and_tamper_detection(self):
         """Tests cryptographic file witnessing, baseline validation, and tamper detection."""

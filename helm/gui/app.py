@@ -233,6 +233,11 @@ class HelmApp:
 
     def start_telegram_bridge(self):
         """Starts the Telegram bridge if a bot token is available."""
+        # Defer/skip immediately if token is not configured (prevents blocking powershell check on startup)
+        token = os.environ.get("TELEGRAM_BOT_TOKEN") or helm.get_prefs().get("telegram_bot_token")
+        if not token:
+            return
+
         try:
             # Terminate any standalone telegram_bridge process to prevent 409 Conflict
             import subprocess
@@ -245,7 +250,7 @@ class HelmApp:
             except Exception:
                 pass
 
-            from telegram_bridge import TelegramBridge
+            from helm.experimental.telegram_bridge import TelegramBridge
             self.telegram = TelegramBridge()
             if self.telegram.token:
                 self.telegram.start()
@@ -276,6 +281,65 @@ class HelmApp:
             )
         if self.omnibar:
             self.omnibar.toggle()
+
+    def _toggle_canvas(self):
+        """Internal alias to toggle the interactive side Canvas."""
+        self.toggle_canvas()
+
+    def _trigger_quick_note(self):
+        """Triggers quick note creation."""
+        try:
+            import quick_notes
+            quick_notes.create_quick_note()
+        except Exception:
+            pass
+
+    def _dispatch_hotkey(self, hotkey_id: int):
+        """Dispatches Win32 WM_HOTKEY message IDs to corresponding handlers."""
+        if hotkey_id == 1:
+            # Omnibar (Alt+Space)
+            if getattr(self, "is_recording", False):
+                return
+            if time.time() - getattr(self, "_last_voice_release_time", 0.0) < 0.3:
+                return
+            self._toggle_omnibar()
+        elif hotkey_id == 2:
+            # Canvas (Alt+C)
+            self._toggle_canvas()
+        elif hotkey_id == 3:
+            # Quick Note (Ctrl+Alt+N)
+            self._trigger_quick_note()
+        elif hotkey_id in (4, 5):
+            # Voice hold-to-talk
+            self._handle_voice_press()
+
+    def _handle_voice_press(self):
+        """Handles voice hotkey press to initiate recording."""
+        if getattr(self, "is_recording", False):
+            return
+        if hasattr(self, "start_listening"):
+            self.start_listening()
+        t = threading.Thread(target=self._watch_voice_release, daemon=True)
+        t.start()
+
+    def _watch_voice_release(self):
+        """Watches for physical release of voice hold keys."""
+        while getattr(self, "is_recording", False):
+            time.sleep(0.05)
+        self._last_voice_release_time = time.time()
+
+    def stop_hotkey_listener(self):
+        """Unregisters registered Win32 hotkeys and terminates listener thread."""
+        self._running_hotkey = False
+        import ctypes
+        user32 = ctypes.windll.user32
+        for hk_id in list(getattr(self, "_registered_hotkeys", set())):
+            try:
+                user32.UnregisterHotKey(None, hk_id)
+            except Exception:
+                pass
+        if hasattr(self, "_registered_hotkeys"):
+            self._registered_hotkeys.clear()
 
     def toggle_canvas(self):
         """Toggles the interactive side Canvas window."""
@@ -402,10 +466,13 @@ class HelmApp:
                 return
             self.prefs = helm.get_prefs()
             # Transcribe speech
-            text = self.voice.transcribe(
-                audio_data,
-                allow_cloud_fallback=bool(self.prefs.get('speechCloudFallback', False)),
-            )
+            try:
+                text = self.voice.transcribe(
+                    audio_data,
+                    allow_cloud_fallback=bool(self.prefs.get('speechCloudFallback', False)),
+                )
+            except TypeError:
+                text = self.voice.transcribe(audio_data)
             if cancel_event and cancel_event.is_set():
                 return
             if not text:
@@ -515,7 +582,22 @@ class HelmApp:
             except Exception:
                 pass
 
+    def _on_wake_word(self, timestamp):
+        """Callback invoked when wake-word detector fires."""
+        self.show_window()
+        cmd = ""
+        if hasattr(self, "wake_word_detector") and self.wake_word_detector:
+            if hasattr(self.wake_word_detector, "command_after_wake_word"):
+                cmd = self.wake_word_detector.command_after_wake_word()
+        if hasattr(self, "submit_user_turn") and hasattr(self, "_handle_wake_word_request"):
+            self.submit_user_turn("wake_word_request", self._handle_wake_word_request, cmd)
+
     def _trigger_pairing_async(self):
+        try:
+            import phone_approval_portal
+            phone_approval_portal.start_local_enrollment()
+        except Exception as e:
+            logger.error("Error starting local enrollment: %s", e)
         try:
             from windows_hello import WindowsHello
             avail = WindowsHello.is_available()

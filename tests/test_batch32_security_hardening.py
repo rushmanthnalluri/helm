@@ -40,12 +40,16 @@ class TestBatch32SecurityHardening(unittest.TestCase):
         os.environ["HELM_TEST_ENV"] = "1"
         os.environ["HELM_COMPLETE_MEDIATION"] = "1"
         # Reset lockout and dirty flags
-        for f in [".helm_supervisor_dirty.flag", ".helm_enrollment_lockout.json"]:
+        for f in [helm_supervisor.DIRTY_FLAG_PATH, helm_supervisor.CRASH_HISTORY_PATH, ".helm_supervisor_dirty.flag", ".helm_enrollment_lockout.json"]:
             if os.path.exists(f):
                 try:
                     os.remove(f)
                 except Exception:
                     pass
+        kill_switch._KILL_SWITCH_ACTIVE = False
+        kill_switch._ENGAGED_REASON = ""
+        import device_registry
+        device_registry.clear_consumed_nonces_for_testing()
         # Reset phone approval portal state
         with phone_approval_portal._ENROLLMENT_LOCK:
             phone_approval_portal._LOCAL_ENROLLMENT_SESSIONS.clear()
@@ -55,6 +59,14 @@ class TestBatch32SecurityHardening(unittest.TestCase):
         phone_approval_portal.set_display_driver(None)
 
     def tearDown(self):
+        for f in [helm_supervisor.DIRTY_FLAG_PATH, helm_supervisor.CRASH_HISTORY_PATH]:
+            if os.path.exists(f):
+                try:
+                    os.remove(f)
+                except Exception:
+                    pass
+        kill_switch._KILL_SWITCH_ACTIVE = False
+        kill_switch._ENGAGED_REASON = ""
         phone_approval_portal.set_display_driver(None)
         client_token_auth.set_token_enforcement(False)
 

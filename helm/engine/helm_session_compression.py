@@ -101,6 +101,9 @@ class SessionConsolidation(BaseCompressor):
         for m in old_messages:
             if m.get("tainted") is True:
                 is_any_old_tainted = True
+            src = str(m.get("source", "")).lower()
+            if src in ("web", "screen", "ocr", "clipboard", "external", "untrusted", "attachment"):
+                is_any_old_tainted = True
             c = str(m.get("content", ""))
             if "untrusted_data" in c or "[UNTRUSTED_" in c or "Security Flag:" in c:
                 is_any_old_tainted = True

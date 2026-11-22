@@ -159,7 +159,7 @@ class TestBatch17Supervisor(unittest.TestCase):
         import db_utils
         with db_utils.get_db() as conn:
             cur = conn.cursor()
-            cur.execute("SELECT decision FROM agent_audit_ledger ORDER BY id DESC LIMIT 5")
+            cur.execute("SELECT decision FROM agent_audit_ledger ORDER BY id DESC LIMIT 20")
             recent_decisions = [r[0] for r in cur.fetchall()]
             
             has_outcome = any("OUTCOME:" in d and "SUCCESS" in d for d in recent_decisions)

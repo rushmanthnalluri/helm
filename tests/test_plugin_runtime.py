@@ -154,12 +154,19 @@ class TestPluginRuntime:
 
 
 class TestSpotifyPlugin:
-    def test_spotify_play_with_mock_client(self):
-        """Test spotify_play with search query and resume playback."""
+    @pytest.fixture(autouse=True)
+    def setup_spotify_plugin_path(self):
         import sys
         spotify_path = str(Path(helm_plugins.BASE_DIR) / "plugins" / "spotify")
-        if spotify_path not in sys.path:
-            sys.path.insert(0, spotify_path)
+        sys.modules.pop("plugin", None)
+        sys.path.insert(0, spotify_path)
+        yield
+        sys.modules.pop("plugin", None)
+        if spotify_path in sys.path:
+            sys.path.remove(spotify_path)
+
+    def test_spotify_play_with_mock_client(self):
+        """Test spotify_play with search query and resume playback."""
         import plugin as spotify_plugin
 
         mock_sp = MagicMock()
@@ -192,10 +199,6 @@ class TestSpotifyPlugin:
 
     def test_spotify_pause_with_mock_client(self):
         """Test spotify_pause."""
-        import sys
-        spotify_path = str(Path(helm_plugins.BASE_DIR) / "plugins" / "spotify")
-        if spotify_path not in sys.path:
-            sys.path.insert(0, spotify_path)
         import plugin as spotify_plugin
 
         mock_sp = MagicMock()
@@ -207,10 +210,6 @@ class TestSpotifyPlugin:
 
     def test_spotify_now_playing_with_mock_client(self):
         """Test spotify_now_playing returns track info or idle status."""
-        import sys
-        spotify_path = str(Path(helm_plugins.BASE_DIR) / "plugins" / "spotify")
-        if spotify_path not in sys.path:
-            sys.path.insert(0, spotify_path)
         import plugin as spotify_plugin
 
         mock_sp = MagicMock()

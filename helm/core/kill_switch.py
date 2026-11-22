@@ -79,3 +79,18 @@ def get_kill_switch_status() -> dict:
         "reason": _ENGAGED_REASON
     }
 
+def reset_kill_switch_for_testing():
+    """Test helper to cleanly reset kill switch and desktop agent abort state."""
+    global _KILL_SWITCH_ACTIVE, _ENGAGED_AT, _ENGAGED_REASON
+    _KILL_SWITCH_ACTIVE = False
+    _ENGAGED_AT = None
+    _ENGAGED_REASON = ""
+    try:
+        desktop_agent.reset_abort()
+    except Exception:
+        pass
+    try:
+        taint_tracker.clear_all_taints()
+    except Exception:
+        pass
+

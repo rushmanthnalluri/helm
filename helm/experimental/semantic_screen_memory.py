@@ -337,6 +337,11 @@ def record_screen_event(
     while preserving privacy-hashed perceptual metadata.
     Plaintext is encrypted at rest in screen_timeline, and indexed in FTS5 for instant search.
     """
+    proc_clean = (proc_name or "").lower().strip()
+    if proc_clean in EXCLUDED_APPS or any(app in proc_clean for app in EXCLUDED_APPS):
+        logger.debug("Dropping excluded application window: %s (%s)", window_title, proc_name)
+        return False
+
     is_sens = is_sensitive(window_title, proc_name, text_content or "")
     if is_sens and drop_sensitive:
         logger.debug("Dropping sensitive window per policy: %s (%s)", window_title, proc_name)

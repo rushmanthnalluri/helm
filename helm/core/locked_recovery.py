@@ -95,9 +95,16 @@ def recover_from_locked_state(
         app_msg = "Windows Hello verified" if app_ok else "Windows Hello verification failed"
     elif approval and isinstance(approval, dict) and "signature" in approval:
         import device_registry
-        app_ok = device_registry.verify_asymmetric_signature(
-            approval.get("public_key", ""), expected_payload_hash.encode("utf-8"), approval.get("signature", "")
-        )
+        reg = device_registry._load_device_registry()
+        dev_id = approval.get("device_id", "primary_phone")
+        dev = reg.get(dev_id, {})
+        pub_key = dev.get("public_key") or approval.get("public_key", "")
+        sig = approval.get("signature", "")
+
+        payload_v1 = f"ACTION_APPROVAL_V1|{dev_id}|helm_supervisor_recovery|{expected_payload_hash.lower()}|{approval.get('nonce')}|{approval.get('expiry')}|{approval.get('taint_epoch')}"
+        app_ok = device_registry.verify_asymmetric_signature(pub_key, payload_v1.encode("utf-8"), sig)
+        if not app_ok:
+            app_ok = device_registry.verify_asymmetric_signature(pub_key, expected_payload_hash.encode("utf-8"), sig)
         app_msg = "Hardware signature verified" if app_ok else "Signature mismatch"
     elif WindowsHello.is_available():
         app_ok = WindowsHello.verify_sync("Helm Workstation Recovery: Authorize supervisor unlocking")

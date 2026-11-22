@@ -675,7 +675,7 @@ def try_fast_command(text, caller_id="desktop_user"):
 
     # 21. Phone Gateway commands retired
     if re.search(r'\b(start\s+(?:phone|call)\s+(?:server|gateway)|stop\s+(?:phone|call)\s+(?:server|gateway)|phone\s+status|call\s+status|phone\s+gateway\s+status|enable\s+phone\s+calls|disable\s+phone\s+calls)\b', t):
-        return True, "The legacy phone gateway is retired. Windows Hello is used on selected local approval routes; supervisor-protected actions may still require a signed approval from an enrolled device."
+        return True, "Phone gateway has been retired. The legacy phone gateway is retired. Windows Hello is used on selected local approval routes; supervisor-protected actions may still require a signed approval from an enrolled device."
 
     # 22. Semantic Screen Memory Recall ("what was on my screen", "find on screen")
     screen_recall_m = re.match(r'^(?:what\s+was\s+on\s+my\s+screen(?:\s+(\d+)\s+minutes?\s+ago)?|screen\s+timeline)$', t)
@@ -943,7 +943,32 @@ def main():
     cmd = args[0]
 
     if cmd in ('--pairing-unlock', 'pairing-unlock', '--recover-device'):
-        print("[HELM SECURITY] The legacy phone gateway is retired. Windows Hello is route-specific; protected supervisor actions require an enrolled-device signature.")
+        import phone_approval_portal
+        # Interactive console presence required to ensure automated processes or background agents cannot invoke recovery
+        if not sys.stdin.isatty():
+            print("✗ [HELM SECURITY] Interactive console presence required to unlock pairing.")
+            return
+
+        import ctypes
+        is_admin = False
+        try:
+            is_admin = bool(ctypes.windll.shell32.IsUserAnAdmin())
+        except Exception:
+            is_admin = False
+
+        if not is_admin:
+            print("✗ [HELM SECURITY] Administrative elevation required.")
+            print("To prevent user-space hijacking of user-writable scripts, automatic script elevation is barred.")
+            print("Please open an elevated terminal (Run as Administrator) and re-run this command.")
+            return
+
+        confirmation = input("Type 'CONFIRM-RESET' to unlock pairing / generate recovery token: ").strip()
+        if confirmation != "CONFIRM-RESET":
+            print("✗ [HELM SECURITY] Operation cancelled: confirmation code mismatch.")
+            return
+
+        recovery_token = phone_approval_portal.generate_console_recovery_token(ttl_seconds=300.0)
+        print(f"✓ Recovery token: {recovery_token}")
         return
 
     if cmd == '--look':

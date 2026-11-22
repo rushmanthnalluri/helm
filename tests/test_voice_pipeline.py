@@ -166,21 +166,27 @@ class TestVoiceInject(unittest.TestCase):
         self.assertFalse(inject_text_at_caret(""))
         self.assertFalse(inject_text_at_caret(None))
 
-    def test_direct_paste_success(self):
-        with patch("voice_inject._set_clipboard_win32") as mock_clip, \
-             patch("voice_inject._send_ctrl_v_sendinput") as mock_send, \
-             patch("voice_inject.win32gui.GetForegroundWindow", return_value=12345):
-            success = inject_text_at_caret("Hello from Helm!")
+    def test_inject_caret_success(self):
+        with patch("voice_inject.get_foreground_window_handle", return_value=12345), \
+             patch.object(voice_inject._user32, "SendInput", return_value=4) as mock_send:
+            # "Hi" -> 2 utf-16 units * 2 (down/up) = 4 events
+            success = inject_text_at_caret("Hi", expected_hwnd=12345)
             self.assertTrue(success)
-            mock_clip.assert_called_once_with("Hello from Helm!")
-            mock_send.assert_called_once()
+            self.assertEqual(mock_send.call_count, 1)
 
-    def test_fallback_paste_when_direct_fails(self):
-        with patch("voice_inject._set_clipboard_win32", side_effect=RuntimeError("Clipboard lock failed")), \
-             patch("voice_inject._fallback_paste", return_value=True) as mock_fallback:
-            success = inject_text_at_caret("Fallback test")
-            self.assertTrue(success)
-            mock_fallback.assert_called_once_with("Fallback test")
+    def test_inject_aborts_on_hwnd_mismatch(self):
+        with patch("voice_inject.get_foreground_window_handle", return_value=99999):
+            # Focus moved to another window (99999 != 12345)
+            success = inject_text_at_caret("Hello", expected_hwnd=12345)
+            self.assertFalse(success)
+
+    def test_keyboard_events_generation(self):
+        events = voice_inject._keyboard_events("A")
+        self.assertEqual(len(events), 2)
+        # First event is keydown with KEYEVENTF_UNICODE
+        self.assertEqual(events[0].ki.dwFlags, voice_inject.KEYEVENTF_UNICODE)
+        # Second event is keyup with KEYEVENTF_UNICODE | KEYEVENTF_KEYUP
+        self.assertEqual(events[1].ki.dwFlags, voice_inject.KEYEVENTF_UNICODE | voice_inject.KEYEVENTF_KEYUP)
 
 
 if __name__ == '__main__':

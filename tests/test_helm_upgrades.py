@@ -196,7 +196,8 @@ def test_sync_vault_encryption_roundtrip(tmp_path):
 # ============================================================================
 
 def test_plugins_ecosystem_manifests_and_exec():
-    plugins_dir = Path("D:/helm/plugins")
+    repo_plugins = Path(__file__).resolve().parent.parent / "plugins"
+    plugins_dir = repo_plugins if repo_plugins.exists() else Path("D:/helm/plugins")
     expected_plugins = ["spotify", "github-pr-tracker", "docker-ops", "linear-sync", "obsidian-bridge"]
 
     for pid in expected_plugins:

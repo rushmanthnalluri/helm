@@ -29,11 +29,42 @@ logger = logging.getLogger("helm.supervisor_daemon")
 
 
 class SupervisorDaemon:
-    def __init__(self, pipe_name: str = r"\\.\pipe\helm_supervisor"):
+    def __init__(self, pipe_name: str = r"\\.\pipe\helm_supervisor", ui_pid: Optional[int] = None):
         self.pipe_name = pipe_name
         self.supervisor = helm_supervisor.PolicySupervisor()
         if self.supervisor.state != helm_supervisor.STATE_LOCKED:
             self.supervisor.state = helm_supervisor.STATE_ARMED
+        self._worker_hproc = None
+        self._worker_job = None
+        if ui_pid:
+            self.supervisor.authorized_ui_pid = ui_pid
+            try:
+                import psutil
+                self.supervisor.authorized_ui_ctime = psutil.Process(ui_pid).create_time()
+            except Exception:
+                pass
+            self.supervisor.register_protected_pid(ui_pid)
+
+            # Spawn AppContainer confined worker inside Job Object
+            try:
+                import helm_confinement
+                server_h, client_h, _ = helm_confinement.make_ipc_pair()
+                self._worker_server_h = server_h
+                self._worker_client_h = client_h
+                worker_script = os.path.join(BASE_DIR, "helm", "engine", "helm_worker.py")
+                if not os.path.exists(worker_script):
+                    worker_script = os.path.join(BASE_DIR, "helm_worker.py")
+                hproc, w_pid, job = helm_confinement.spawn_confined_worker(
+                    [worker_script, "--pipe", self.pipe_name],
+                    client_h
+                )
+                self._worker_hproc = hproc
+                self._worker_job = job
+                self.supervisor.authorized_worker_pid = w_pid
+                logger.info("Confined worker spawned successfully: PID %d", w_pid)
+            except Exception as e:
+                logger.warning("Could not spawn confined worker: %s", e)
+
         self.server = helm_supervisor.NamedPipeSupervisorServer(
             self.supervisor, pipe_name=self.pipe_name
         )
@@ -47,6 +78,12 @@ class SupervisorDaemon:
     def stop(self):
         logger.info("Stopping PolicySupervisor daemon...")
         self._running = False
+        if self._worker_job:
+            try:
+                import win32api
+                win32api.CloseHandle(self._worker_job)
+            except Exception:
+                pass
         self.server.stop()
         self.supervisor.clean_shutdown()
         logger.info("PolicySupervisor daemon stopped cleanly.")
@@ -63,9 +100,10 @@ class SupervisorDaemon:
 def main():
     parser = argparse.ArgumentParser(description="Helm Policy Supervisor Daemon")
     parser.add_argument("--pipe", default=r"\\.\pipe\helm_supervisor", help="Named pipe name")
+    parser.add_argument("--ui-pid", type=int, default=None, help="Registered UI process PID")
     parsed = parser.parse_args()
 
-    daemon = SupervisorDaemon(pipe_name=parsed.pipe)
+    daemon = SupervisorDaemon(pipe_name=parsed.pipe, ui_pid=parsed.ui_pid)
 
     def _sig_handler(sig, frame):
         logger.info("Signal %s received; shutting down.", sig)

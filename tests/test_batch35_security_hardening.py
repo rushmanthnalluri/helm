@@ -48,7 +48,12 @@ class TestBatch35SecurityHardening(unittest.TestCase):
         os.environ["HELM_TEST_ENV"] = "1"
         os.environ["HELM_COMPLETE_MEDIATION"] = "1"
         import kill_switch
-        kill_switch.disengage_kill_switch("EXPLICIT_HUMAN_CONFIRMATION")
+        kill_switch.reset_kill_switch_for_testing()
+        if os.path.exists(helm_supervisor.DIRTY_FLAG_PATH):
+            try:
+                os.remove(helm_supervisor.DIRTY_FLAG_PATH)
+            except Exception:
+                pass
         try:
             import db_utils
             with db_utils.get_db() as conn:
@@ -56,6 +61,15 @@ class TestBatch35SecurityHardening(unittest.TestCase):
                 conn.commit()
         except Exception:
             pass
+
+    def tearDown(self):
+        import kill_switch
+        kill_switch.reset_kill_switch_for_testing()
+        if os.path.exists(helm_supervisor.DIRTY_FLAG_PATH):
+            try:
+                os.remove(helm_supervisor.DIRTY_FLAG_PATH)
+            except Exception:
+                pass
 
     def test_1_pinned_publisher_key_der_sha256_fingerprint(self):
         """Directive 1: Pinned SPKI DER SHA-256 fingerprint matches pinned constant."""

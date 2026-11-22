@@ -311,15 +311,16 @@ def install_from_community_catalog(catalog_id: str) -> Dict[str, Any]:
                 except Exception:
                     pass
 
-        # If source directory has manifest.json, use its tool declarations but align the ID
-        if "manifest.json" in files:
-            try:
-                loaded_manifest = json.loads(files["manifest.json"])
-                loaded_manifest["id"] = cid
-                manifest = loaded_manifest
-                files["manifest.json"] = json.dumps(manifest, indent=2)
-            except Exception:
-                pass
+        # If source directory has manifest.json or plugin.json, use its tool declarations but align the ID
+        for m_name in ("manifest.json", "plugin.json"):
+            if m_name in files:
+                try:
+                    loaded_manifest = json.loads(files[m_name])
+                    loaded_manifest["id"] = cid
+                    manifest = loaded_manifest
+                    files[m_name] = json.dumps(manifest, indent=2)
+                except Exception:
+                    pass
     else:
         readme_content = f"# {manifest['name']}\n\n{manifest['description']}\n\nAuthor: {manifest['author']}\n"
         files["README.md"] = readme_content

@@ -54,3 +54,11 @@ __all__ = [
     "worker_confinement",
     "workspace_manager",
 ]
+
+def __getattr__(name):
+    if name in ("helm_confinement", "windows_hello", "worker_confinement"):
+        import importlib
+        mod = importlib.import_module(f"helm.experimental.{name}")
+        globals()[name] = mod
+        return mod
+    raise AttributeError(f"module 'helm.core' has no attribute '{name}'")

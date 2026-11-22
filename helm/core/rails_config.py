@@ -39,6 +39,24 @@ COMPILED_IN_CONSEQUENTIAL_TOOLS: frozenset[str] = frozenset({
     "helm_remember_fact",
     "helm_forget_fact",
     "helm_remote_trackpad",
+    "helm_notarize_file",
+    "helm_http_fetch",
+    "helm_make_document",
+    "helm_make_presentation",
+    "helm_make_spreadsheet",
+    "helm_add_watcher",
+    "helm_remove_watcher",
+    "helm_link_knowledge",
+    "helm_install_plugin",
+    "helm_uninstall_plugin",
+    "helm_run_ghost_task",
+    "helm_vla_step",
+    "grounded_click",
+    "grounded_type",
+    "browser_navigate",
+    "browser_click",
+    "browser_type",
+    "browser_evaluate",
 })
 
 # Sensitive read tools: read private user context; incur taint propagation and rate limits
@@ -47,6 +65,7 @@ COMPILED_IN_SENSITIVE_READS: frozenset[str] = frozenset({
     "helm_capture_screen",
     "helm_get_clipboard",
     "helm_read_screen_memory",
+    "helm_search_context",
 })
 
 # Reversible UI/media controls: low risk, can be easily undone or adjusted.
@@ -55,6 +74,10 @@ COMPILED_IN_REVERSIBLE_TOOLS: frozenset[str] = frozenset({
     "helm_place_window",
     "helm_play_youtube",
     "helm_snap_window",
+    "helm_save_layout_profile",
+    "helm_apply_layout_profile",
+    "helm_start_focus_mode",
+    "helm_stop_focus_mode",
 })
 
 # Safe passive read-only tools:
@@ -66,6 +89,32 @@ COMPILED_IN_READ_ONLY_TOOLS: frozenset[str] = frozenset({
     "helm_assistant_timeline",
     "helm_get_top_processes",
     "helm_list_windows",
+    "helm_list_skills",
+    "helm_read_skill",
+    "helm_list_layout_profiles",
+    "helm_verify_file",
+    "helm_get_focus_status",
+    "helm_get_network_activity",
+    "helm_generate_retrospective",
+    "helm_generate_briefing",
+    "helm_read_attachment",
+    "helm_list_watchers",
+    "helm_check_watcher",
+    "helm_learn_topic",
+    "helm_list_apps",
+    "helm_get_app_info",
+    "helm_list_brief_templates",
+    "helm_get_knowledge_dossier",
+    "helm_search_knowledge_graph",
+    "helm_get_pre_meeting_card",
+    "helm_generate_eod_narrative",
+    "helm_list_plugins",
+    "helm_instant_file_search",
+    "helm_get_ide_context",
+    "helm_show_canvas",
+    "get_screen_elements",
+    "browser_get_text",
+    "browser_screenshot",
 })
 
 # Full set of compiled-in classified tools: every tool in helm_supervisor must belong here!

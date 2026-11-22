@@ -48,7 +48,7 @@ class TestBatch43SecurityHardening(unittest.TestCase):
             if os.path.exists(p):
                 try: os.remove(p)
                 except Exception: pass
-        kill_switch._KILL_SWITCH_ACTIVE = False
+        kill_switch.reset_kill_switch_for_testing()
         device_registry.clear_registry_for_testing()
         device_registry.clear_consumed_nonces_for_testing()
 
@@ -57,7 +57,7 @@ class TestBatch43SecurityHardening(unittest.TestCase):
             if os.path.exists(p):
                 try: os.remove(p)
                 except Exception: pass
-        kill_switch._KILL_SWITCH_ACTIVE = False
+        kill_switch.reset_kill_switch_for_testing()
         device_registry.clear_registry_for_testing()
         device_registry.clear_consumed_nonces_for_testing()
 

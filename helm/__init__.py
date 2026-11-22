@@ -21,16 +21,17 @@ __author__ = "Helm Desktop Team"
 # ---------------------------------------------------------------------------
 
 LEGACY_MODULE_MAP = {
-    # helm.gui (7 modules)
+    # helm.gui
     "app": "helm.gui.app",
     "action_pill": "helm.gui.action_pill",
-    "helm_canvas": "helm.gui.helm_canvas",
+    "helm_canvas": "helm.experimental.helm_canvas",
+    "helm.gui.helm_canvas": "helm.experimental.helm_canvas",
     "helm_hud": "helm.gui.helm_hud",
     "helm_omnibar": "helm.gui.helm_omnibar",
     "helm_style": "helm.gui.helm_style",
     "tray_hud": "helm.gui.tray_hud",
 
-    # helm.core (52 modules)
+    # helm.core
     "action_broker": "helm.core.action_broker",
     "agent_audit_ledger": "helm.core.agent_audit_ledger",
     "canary_monitor": "helm.core.canary_monitor",
@@ -43,7 +44,8 @@ LEGACY_MODULE_MAP = {
     "heartbeat_lease": "helm.core.heartbeat_lease",
     "heartbeat_service": "helm.core.heartbeat_service",
     "helm_core_cli": "helm.core.helm",
-    "helm_confinement": "helm.core.helm_confinement",
+    "helm_confinement": "helm.experimental.helm_confinement",
+    "helm.core.helm_confinement": "helm.experimental.helm_confinement",
     "helm_credential_stripper": "helm.core.helm_credential_stripper",
     "helm_episodic_memory": "helm.core.helm_episodic_memory",
     "helm_file_witness": "helm.core.helm_file_witness",
@@ -80,11 +82,13 @@ LEGACY_MODULE_MAP = {
     "taint_tracker": "helm.core.taint_tracker",
     "trust_tiers": "helm.core.trust_tiers",
     "update_verifier": "helm.core.update_verifier",
-    "windows_hello": "helm.core.windows_hello",
-    "worker_confinement": "helm.core.worker_confinement",
+    "windows_hello": "helm.experimental.windows_hello",
+    "helm.core.windows_hello": "helm.experimental.windows_hello",
+    "worker_confinement": "helm.experimental.worker_confinement",
+    "helm.core.worker_confinement": "helm.experimental.worker_confinement",
     "workspace_manager": "helm.core.workspace_manager",
 
-    # helm.engine (63 modules)
+    # helm.engine
     "adversarial_red_team": "helm.engine.adversarial_red_team",
     "agent_tools": "helm.engine.agent_tools",
     "ai_engine": "helm.engine.ai_engine",
@@ -97,13 +101,19 @@ LEGACY_MODULE_MAP = {
     "file_indexer": "helm.engine.file_indexer",
     "focus_tracker": "helm.engine.focus_tracker",
     "grounding_tools": "helm.engine.grounding_tools",
-    "helm_anticipatory": "helm.engine.helm_anticipatory",
-    "helm_apps_catalog": "helm.engine.helm_apps_catalog",
+    "helm_anticipatory": "helm.experimental.helm_anticipatory",
+    "helm.engine.helm_anticipatory": "helm.experimental.helm_anticipatory",
+    "helm_apps_catalog": "helm.experimental.helm_apps_catalog",
+    "helm.engine.helm_apps_catalog": "helm.experimental.helm_apps_catalog",
     "helm_attachments": "helm.engine.helm_attachments",
-    "helm_briefing": "helm.engine.helm_briefing",
-    "helm_briefs": "helm.engine.helm_briefs",
-    "helm_browser_broker": "helm.engine.helm_browser_broker",
-    "helm_cdp": "helm.engine.helm_cdp",
+    "helm_briefing": "helm.experimental.helm_briefing",
+    "helm.engine.helm_briefing": "helm.experimental.helm_briefing",
+    "helm_briefs": "helm.experimental.helm_briefs",
+    "helm.engine.helm_briefs": "helm.experimental.helm_briefs",
+    "helm_browser_broker": "helm.experimental.helm_browser_broker",
+    "helm.engine.helm_browser_broker": "helm.experimental.helm_browser_broker",
+    "helm_cdp": "helm.experimental.helm_cdp",
+    "helm.engine.helm_cdp": "helm.experimental.helm_cdp",
     "helm_context_search": "helm.engine.helm_context_search",
     "helm_everything_search": "helm.engine.helm_everything_search",
     "helm_focus_mode": "helm.engine.helm_focus_mode",
@@ -137,11 +147,19 @@ LEGACY_MODULE_MAP = {
     "quick_notes": "helm.engine.quick_notes",
     "reminder_scheduler": "helm.engine.reminder_scheduler",
     "screen_ocr_engine": "helm.engine.screen_ocr_engine",
-    "semantic_screen_memory": "helm.engine.semantic_screen_memory",
+    "semantic_screen_memory": "helm.experimental.semantic_screen_memory",
+    "helm.engine.semantic_screen_memory": "helm.experimental.semantic_screen_memory",
     "skill_compiler": "helm.engine.skill_compiler",
     "startup_bench": "helm.engine.startup_bench",
     "task_manager": "helm.engine.task_manager",
-    "telegram_bridge": "helm.engine.telegram_bridge",
+    "telegram_bridge": "helm.experimental.telegram_bridge",
+    "helm.engine.telegram_bridge": "helm.experimental.telegram_bridge",
+    "voice": "helm.engine.voice",
+    "voice_inject": "helm.engine.voice_inject",
+    "voice_pipeline": "helm.engine.voice_pipeline",
+    "wake_word_engine": "helm.engine.wake_word_engine",
+    "windows_tools": "helm.engine.windows_tools",
+    "workflow_compiler": "helm.engine.workflow_compiler",
     "voice": "helm.engine.voice",
     "voice_inject": "helm.engine.voice_inject",
     "voice_pipeline": "helm.engine.voice_pipeline",
@@ -149,8 +167,9 @@ LEGACY_MODULE_MAP = {
     "windows_tools": "helm.engine.windows_tools",
     "workflow_compiler": "helm.engine.workflow_compiler",
 
-    # Compatibility shims for purged modules
-    "phone_approval_portal": "helm.core.device_registry",
+    # Compatibility shims for restored and experimental modules
+    "phone_approval_portal": "helm.core.phone_approval_portal",
+    "phone_gateway": "helm.experimental.phone_gateway",
     "phone_testing_keys": "helm.core.testing_keys",
     "tests.phone_testing_keys": "helm.core.testing_keys",
 }
@@ -188,6 +207,7 @@ install_shim_hook()
 from helm import core
 from helm import gui
 from helm import engine
+from helm import experimental
 
 # Re-export all 18 top-level CLI and utility functions from helm.core.helm
 try:

@@ -65,3 +65,22 @@ __all__ = [
     "windows_tools",
     "workflow_compiler",
 ]
+
+_EXPERIMENTAL_MODULES = {
+    "helm_anticipatory",
+    "helm_apps_catalog",
+    "helm_briefing",
+    "helm_briefs",
+    "helm_browser_broker",
+    "helm_cdp",
+    "semantic_screen_memory",
+    "telegram_bridge",
+}
+
+def __getattr__(name):
+    if name in _EXPERIMENTAL_MODULES:
+        import importlib
+        mod = importlib.import_module(f"helm.experimental.{name}")
+        globals()[name] = mod
+        return mod
+    raise AttributeError(f"module 'helm.engine' has no attribute '{name}'")

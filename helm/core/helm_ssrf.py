@@ -215,11 +215,16 @@ def resolve_and_pin_ip(hostname: str, port: int) -> Tuple[bool, str, Optional[st
     except socket.gaierror as e:
         return False, f"DNS resolution failed (fail-closed): {e}", None
 
+    first_public_ip = None
     for family, stype, proto, canonname, sockaddr in resolved:
         ip = sockaddr[0]
         if is_private_ip(ip):
-            return False, f"SSRF violation: resolved to private IP {ip}", None
-        return True, "IP verified and pinned", ip
+            return False, f"SSRF violation: resolved to private or reserved IP {ip}", None
+        if first_public_ip is None:
+            first_public_ip = ip
+
+    if first_public_ip:
+        return True, "IP verified and pinned", first_public_ip
 
     return False, "No valid IP addresses returned by DNS", None
 
