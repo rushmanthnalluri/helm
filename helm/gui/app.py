@@ -368,13 +368,15 @@ class HelmApp:
         if self.is_recording or self.paused:
             return
         target_hwnd = None
+        target_window = None
         if mode == "dictation":
             if self.is_processing:
                 self.eval_js("window.ui.notice('Wait for the current Helm response to finish before dictating.')")
                 return
             try:
-                from helm.engine.voice_inject import get_foreground_window_handle
-                target_hwnd = get_foreground_window_handle()
+                from helm.engine.caret_dictation import get_foreground_window_target
+                target_window = get_foreground_window_target()
+                target_hwnd = target_window.hwnd if target_window.is_valid else None
             except Exception as e:
                 logger.error("Could not identify the dictation target window: %s", e)
             if target_hwnd is None:
@@ -390,6 +392,7 @@ class HelmApp:
         self.is_recording = True
         self._recording_mode = mode
         self._dictation_target_hwnd = target_hwnd
+        self._dictation_target_window = target_window
         if mode == "assistant":
             self.show_window()
             self.eval_js("window.ui.listen()")
@@ -497,18 +500,24 @@ class HelmApp:
                 self.eval_js("window.ui.notice('No speech was transcribed locally.')")
                 return
 
-            from helm.engine.voice_pipeline import FillerWordFilter
-            from helm.engine.voice_inject import get_foreground_window_handle, inject_text_at_caret
+            from helm.engine.caret_dictation import (
+                CaretFillerFilter,
+                verify_target_window_lock,
+                inject_text_at_caret,
+            )
 
-            text = FillerWordFilter()(text)
+            text = CaretFillerFilter()(text)
             if not text:
                 self.eval_js("window.ui.notice('Dictation contained only filler words.')")
                 return
 
-            if get_foreground_window_handle() != target_hwnd:
+            target = getattr(self, "_dictation_target_window", None) or target_hwnd
+            is_locked, current_target, warn_msg = verify_target_window_lock(target)
+            if not is_locked:
+                logger.warning(warn_msg or "Dictation aborted because target window lost focus")
                 self.eval_js("window.ui.notice('Dictation cancelled because the active app changed.')")
                 return
-            if not inject_text_at_caret(text, expected_hwnd=target_hwnd):
+            if not inject_text_at_caret(text, expected_target=target, enforce_focus_lock=True):
                 self.eval_js("window.ui.notice('Could not insert dictation. Keep the target app focused and try again.')")
                 return
             self.eval_js("window.ui.notice('Dictation inserted.')")

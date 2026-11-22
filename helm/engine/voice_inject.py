@@ -4,7 +4,14 @@ import ctypes
 import logging
 import sys
 from ctypes import wintypes
-from typing import Optional
+from typing import Optional, Union
+
+from helm.engine.caret_dictation import (
+    WindowTarget,
+    get_foreground_window_target,
+    verify_target_window_lock,
+    CaretFillerFilter,
+)
 
 logger = logging.getLogger(__name__)
 

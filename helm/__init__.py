@@ -94,6 +94,7 @@ LEGACY_MODULE_MAP = {
     "ai_engine": "helm.engine.ai_engine",
     "assistant_timeline": "helm.engine.assistant_timeline",
     "autonomous_evoloop": "helm.engine.autonomous_evoloop",
+    "caret_dictation": "helm.engine.caret_dictation",
     "chat_cli": "helm.engine.chat_cli",
     "chat_core": "helm.engine.chat_core",
     "clipboard_classifier": "helm.engine.clipboard_classifier",

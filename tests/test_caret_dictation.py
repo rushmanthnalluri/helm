@@ -740,5 +740,298 @@ class TestCaretDictationEndToEndIntegration(unittest.TestCase):
             proc.wait(timeout=2.0)
 
 
+# ===========================================================================
+# TEST CLASS 8: Production helm.engine.caret_dictation Pipeline & Invariants
+# ===========================================================================
+class TestCaretDictationProductionModule(unittest.TestCase):
+    """
+    Verification suite for helm.engine.caret_dictation:
+    1. HWND focus lock & anti-misdirection guard.
+    2. Zero clipboard mutation invariant.
+    3. Zero pyautogui static AST cleanliness.
+    4. Hotkey down -> capture initiation latency < 20ms.
+    5. Hotkey release -> transcription & injection latency < 300ms.
+    6. Filler word & stutter pruning.
+    """
+
+    def setUp(self):
+        from helm.engine.caret_dictation import (
+            set_mock_foreground_target,
+            clear_mock_injected_events,
+        )
+        set_mock_foreground_target(None)
+        clear_mock_injected_events()
+
+    def tearDown(self):
+        from helm.engine.caret_dictation import (
+            set_mock_foreground_target,
+            clear_mock_injected_events,
+        )
+        set_mock_foreground_target(None)
+        clear_mock_injected_events()
+
+    def test_window_target_dataclass_and_matching(self):
+        """Verify WindowTarget attributes, validation, and handle matching."""
+        from helm.engine.caret_dictation import WindowTarget
+
+        target = WindowTarget(
+            hwnd=12345,
+            pid=6789,
+            tid=1011,
+            process_name="code.exe",
+            window_title="main.py - Visual Studio Code",
+        )
+        self.assertTrue(target.is_valid)
+        self.assertEqual(target.hwnd, 12345)
+        self.assertEqual(target.pid, 6789)
+        self.assertEqual(target.tid, 1011)
+        self.assertEqual(target.process_name, "code.exe")
+        self.assertTrue(target.matches(12345))
+        self.assertFalse(target.matches(99999))
+
+        null_target = WindowTarget(hwnd=0, pid=0, tid=0, process_name="none")
+        self.assertFalse(null_target.is_valid)
+
+    def test_hwnd_lock_anti_misdirection_guard_blocks_switched_window(self):
+        """
+        Anti-Misdirection Guard:
+        If user switches windows mid-speech (e.g. from editor to Slack or terminal),
+        injection must be aborted safely so text is NEVER typed into the wrong app.
+        """
+        from helm.engine.caret_dictation import (
+            WindowTarget,
+            set_mock_foreground_target,
+            inject_text_at_caret,
+            verify_target_window_lock,
+            get_mock_injected_events,
+        )
+
+        initial_target = WindowTarget(
+            hwnd=1001, pid=2001, tid=3001, process_name="code.exe", window_title="editor"
+        )
+        switched_target = WindowTarget(
+            hwnd=9999, pid=8888, tid=7777, process_name="slack.exe", window_title="Slack | general"
+        )
+
+        # Set active window to switched_target (simulating focus shift mid-speech)
+        set_mock_foreground_target(switched_target)
+
+        # 1. verify_target_window_lock returns False with security warning
+        is_locked, current, warn_msg = verify_target_window_lock(initial_target)
+        self.assertFalse(is_locked)
+        self.assertIsNotNone(warn_msg)
+        self.assertIn("Focus misdirection guard triggered", warn_msg)
+        self.assertIn("code.exe", warn_msg)
+        self.assertIn("slack.exe", warn_msg)
+
+        # 2. inject_text_at_caret aborts immediately and injects 0 characters
+        injected = inject_text_at_caret(
+            "Secret token: 12345", expected_target=initial_target, enforce_focus_lock=True
+        )
+        self.assertFalse(injected)
+        self.assertEqual(len(get_mock_injected_events()), 0)
+
+    def test_hwnd_lock_allows_injection_when_focus_retained(self):
+        """Verify injection succeeds when foreground window is maintained."""
+        from helm.engine.caret_dictation import (
+            WindowTarget,
+            set_mock_foreground_target,
+            inject_text_at_caret,
+            get_mock_injected_events,
+        )
+
+        target = WindowTarget(
+            hwnd=1001, pid=2001, tid=3001, process_name="notepad.exe", window_title="Untitled"
+        )
+        set_mock_foreground_target(target)
+
+        injected = inject_text_at_caret(
+            "Hello world!", expected_target=target, enforce_focus_lock=True
+        )
+        self.assertTrue(injected)
+        events = get_mock_injected_events()
+        self.assertEqual(len(events), 1)
+        self.assertEqual(events[0], "Hello world!")
+
+    def test_zero_pyautogui_static_ast_cleanliness(self):
+        """Static AST assertion: helm.engine.caret_dictation contains strictly 0 pyautogui references."""
+        import ast
+        caret_dictation_path = os.path.join(BASE_DIR, "helm", "engine", "caret_dictation.py")
+        self.assertTrue(os.path.isfile(caret_dictation_path))
+
+        with open(caret_dictation_path, "r", encoding="utf-8") as f:
+            source = f.read()
+
+        tree = ast.parse(source, filename=caret_dictation_path)
+
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                for alias in node.names:
+                    self.assertNotIn("pyautogui", alias.name.lower())
+            elif isinstance(node, ast.ImportFrom):
+                if node.module:
+                    self.assertNotIn("pyautogui", node.module.lower())
+            elif isinstance(node, ast.Name):
+                self.assertNotIn("pyautogui", node.id.lower())
+
+    @pytest.mark.skipif(not IS_WINDOWS, reason="Requires Windows OS")
+    def test_zero_clipboard_mutation_caret_injection(self):
+        """Verify inject_text_at_caret never modifies system clipboard."""
+        user32 = ctypes.windll.user32
+        seq_before = user32.GetClipboardSequenceNumber()
+
+        from helm.engine.caret_dictation import inject_text_at_caret
+        inject_text_at_caret("Zero clipboard caret test string", enforce_focus_lock=False)
+
+        seq_after = user32.GetClipboardSequenceNumber()
+        self.assertEqual(seq_before, seq_after)
+
+    def test_hotkey_down_capture_initiation_latency_sub_20ms(self):
+        """Verify Hotkey Press Down -> Audio Capture Initiation completes in < 20ms."""
+        from helm.engine.caret_dictation import (
+            CaretDictationPipeline,
+            MockAudioCaptureManager,
+            WindowTarget,
+            set_mock_foreground_target,
+        )
+
+        target = WindowTarget(hwnd=5555, pid=1111, tid=2222, process_name="code.exe")
+        set_mock_foreground_target(target)
+
+        mock_audio = MockAudioCaptureManager()
+        pipeline = CaretDictationPipeline(
+            transcriber=lambda data: "test",
+            audio_manager=mock_audio,
+        )
+
+        t0 = time.perf_counter()
+        locked_target = pipeline.on_hotkey_down()
+        t1 = time.perf_counter()
+
+        elapsed_ms = (t1 - t0) * 1000.0
+        self.assertLess(elapsed_ms, 20.0, f"Capture initiation exceeded 20ms: {elapsed_ms:.3f} ms")
+        self.assertEqual(locked_target.hwnd, 5555)
+        self.assertTrue(mock_audio.is_recording)
+
+    def test_pipeline_e2e_sub_300ms_latency(self):
+        """
+        Verify Hotkey Release -> Transcription -> Filter -> HWND Check -> Caret Injection
+        completes in strictly < 300ms for utterances under 5s.
+        """
+        from helm.engine.caret_dictation import (
+            CaretDictationPipeline,
+            MockAudioCaptureManager,
+            WindowTarget,
+            set_mock_foreground_target,
+            get_mock_injected_events,
+        )
+
+        target = WindowTarget(hwnd=7777, pid=3333, tid=4444, process_name="notepad.exe")
+        set_mock_foreground_target(target)
+
+        # Transcriber simulating fast tiny whisper inference (50ms budget)
+        def fast_transcriber(audio):
+            time.sleep(0.05)
+            return "Um, hello there, uh, world!"
+
+        pipeline = CaretDictationPipeline(
+            transcriber=fast_transcriber,
+            audio_manager=MockAudioCaptureManager(),
+        )
+
+        pipeline.on_hotkey_down()
+        result = pipeline.on_hotkey_up()
+
+        self.assertTrue(result.success)
+        self.assertEqual(result.text, "Hello there world!")
+        self.assertEqual(result.status, "success")
+
+        metrics = result.metrics
+        self.assertLess(metrics.press_to_capture_ms, 20.0)
+        self.assertLess(
+            metrics.total_release_to_injection_ms,
+            300.0,
+            f"E2E dictation latency exceeded 300ms: {metrics.total_release_to_injection_ms:.2f} ms",
+        )
+        self.assertGreater(metrics.transcription_ms, 0.0)
+        self.assertLess(metrics.filler_filter_ms, 10.0)
+        self.assertLess(metrics.focus_verification_ms, 10.0)
+
+        # Caret injected text verified
+        injected = get_mock_injected_events()
+        self.assertEqual(len(injected), 1)
+        self.assertEqual(injected[0], "Hello there world!")
+
+    def test_pipeline_focus_mismatch_blocks_and_emits_event(self):
+        """Verify pipeline detects window switch mid-speech, emits event, and prevents injection."""
+        from helm.engine.caret_dictation import (
+            CaretDictationPipeline,
+            MockAudioCaptureManager,
+            WindowTarget,
+            set_mock_foreground_target,
+            get_mock_injected_events,
+        )
+
+        initial_target = WindowTarget(hwnd=1111, pid=2222, tid=3333, process_name="code.exe")
+        switched_target = WindowTarget(hwnd=8888, pid=9999, tid=7777, process_name="slack.exe")
+
+        set_mock_foreground_target(initial_target)
+
+        blocked_events = []
+        pipeline = CaretDictationPipeline(
+            transcriber=lambda audio: "Confidential code snippet",
+            audio_manager=MockAudioCaptureManager(),
+            on_misdirection_blocked=lambda expected, actual, reason: blocked_events.append(
+                (expected, actual, reason)
+            ),
+        )
+
+        # 1. Hotkey down on editor
+        pipeline.on_hotkey_down()
+
+        # 2. Focus switches mid-speech to Slack
+        set_mock_foreground_target(switched_target)
+
+        # 3. Hotkey up
+        result = pipeline.on_hotkey_up()
+
+        self.assertFalse(result.success)
+        self.assertEqual(result.status, "aborted_focus_mismatch")
+        self.assertIn("Focus misdirection guard triggered", result.warning_or_error)
+
+        # Injected events MUST be empty
+        self.assertEqual(len(get_mock_injected_events()), 0)
+
+        # Callback must have fired with details
+        self.assertEqual(len(blocked_events), 1)
+        exp, act, reason = blocked_events[0]
+        self.assertEqual(exp.hwnd, 1111)
+        self.assertEqual(act.hwnd, 8888)
+        self.assertEqual(act.process_name, "slack.exe")
+
+    def test_pipeline_prunes_all_fillers_safely(self):
+        """Verify pipeline handles utterance containing only filler sounds without error."""
+        from helm.engine.caret_dictation import (
+            CaretDictationPipeline,
+            MockAudioCaptureManager,
+            WindowTarget,
+            set_mock_foreground_target,
+            get_mock_injected_events,
+        )
+
+        set_mock_foreground_target(WindowTarget(hwnd=123, pid=456, tid=789, process_name="app.exe"))
+        pipeline = CaretDictationPipeline(
+            transcriber=lambda audio: "Um, uh, like you know...",
+            audio_manager=MockAudioCaptureManager(),
+        )
+
+        pipeline.on_hotkey_down()
+        result = pipeline.on_hotkey_up()
+
+        self.assertFalse(result.success)
+        self.assertEqual(result.status, "filter_pruned_all")
+        self.assertEqual(len(get_mock_injected_events()), 0)
+
+
 if __name__ == "__main__":
     unittest.main()
