@@ -6,6 +6,7 @@ __all__ = [
     "ai_engine",
     "assistant_timeline",
     "autonomous_evoloop",
+    "caret_dictation",
     "chat_cli",
     "chat_core",
     "clipboard_classifier",
