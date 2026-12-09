@@ -16,11 +16,11 @@ Optional integrations and larger ML/TTS packages are listed in `requirements-opt
 python -m pip install -r requirements-optional.txt
 ```
 
-Local Whisper downloads its selected model on first use to `~/.config/helm/whisper`. Audio stays on-device for dictation and talk-to-Helm by default. Setting `speechCloudFallback` to `true` in `~/.config/helm/settings.json` allows the assistant voice path to send audio to Google's Speech Recognition service if local transcription fails.
+Helm Dictate downloads its selected Whisper model on first use to `~/.config/helm/whisper`. Dictation audio stays on-device. Optional Gemini grammar cleanup sends transcript text when enabled in Settings.
 
 ## Standalone build
 
-The checked-in PyInstaller entry point and spec produce an onedir build from a clean checkout. CI installs the checked-in Python 3.12 Windows x64 dependency lock with hashes. The runner image and Windows SDK still change over time, so byte-for-byte reproducibility is not claimed:
+The PyInstaller spec builds the Helm Dictate tray app. CI installs the checked-in Python 3.12 Windows x64 dependency lock with hashes.
 
 ```powershell
 python -m pip install -r requirements-build.txt

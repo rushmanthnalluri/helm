@@ -99,6 +99,16 @@ class Input(ctypes.Structure):
     ]
 
 
+class GuiThreadInfo(ctypes.Structure):
+    _fields_ = [
+        ("cbSize", wintypes.DWORD), ("flags", wintypes.DWORD),
+        ("hwndActive", wintypes.HWND), ("hwndFocus", wintypes.HWND),
+        ("hwndCapture", wintypes.HWND), ("hwndMenuOwner", wintypes.HWND),
+        ("hwndMoveSize", wintypes.HWND), ("hwndCaret", wintypes.HWND),
+        ("rcCaret", wintypes.RECT),
+    ]
+
+
 # Native Win32 API binding setup
 _user32 = None
 _kernel32 = None
@@ -114,6 +124,8 @@ if sys.platform == "win32":
             ctypes.POINTER(wintypes.DWORD),
         ]
         _user32.GetWindowThreadProcessId.restype = wintypes.DWORD
+        _user32.GetGUIThreadInfo.argtypes = [wintypes.DWORD, ctypes.POINTER(GuiThreadInfo)]
+        _user32.GetGUIThreadInfo.restype = wintypes.BOOL
 
         _user32.GetWindowTextLengthW.argtypes = [wintypes.HWND]
         _user32.GetWindowTextLengthW.restype = ctypes.c_int
@@ -207,6 +219,7 @@ class WindowTarget:
     process_name: str
     window_title: str = ""
     timestamp: float = field(default_factory=time.perf_counter)
+    focus_hwnd: int = 0
 
     @property
     def is_valid(self) -> bool:
@@ -263,7 +276,7 @@ def _get_window_title(hwnd: int) -> str:
     return ""
 
 
-def get_foreground_window_target() -> WindowTarget:
+def get_foreground_window_target(*, include_metadata: bool = True) -> WindowTarget:
     """
     Capture the currently focused window with HWND, PID, TID, and process name.
     If a mock target has been injected via set_mock_foreground_target, returns it.
@@ -285,16 +298,19 @@ def get_foreground_window_target() -> WindowTarget:
     pid = int(pid_val.value)
     tid = int(tid_val)
 
-    process_name = _resolve_process_name(pid)
-    window_title = _get_window_title(hwnd)
+    info = GuiThreadInfo(cbSize=ctypes.sizeof(GuiThreadInfo))
+    focus_hwnd = 0
+    if tid and _user32.GetGUIThreadInfo(tid, ctypes.byref(info)):
+        focus_hwnd = int(info.hwndFocus or 0)
 
     return WindowTarget(
         hwnd=hwnd,
         pid=pid,
         tid=tid,
-        process_name=process_name,
-        window_title=window_title,
+        process_name=_resolve_process_name(pid) if include_metadata else "",
+        window_title=_get_window_title(hwnd) if include_metadata else "",
         timestamp=time.perf_counter(),
+        focus_hwnd=focus_hwnd,
     )
 
 
@@ -305,7 +321,7 @@ def get_foreground_window_handle() -> Optional[int]:
 
 
 def verify_target_window_lock(
-    expected_target: Optional[Union[WindowTarget, int]]
+    expected_target: Optional[Union[WindowTarget, int]], *, quiet: bool = False
 ) -> Tuple[bool, Optional[WindowTarget], Optional[str]]:
     """
     Anti-Misdirection Guard:
@@ -322,8 +338,13 @@ def verify_target_window_lock(
     if expected_hwnd <= 0:
         return True, get_foreground_window_target(), None
 
-    current_target = get_foreground_window_target()
-    if current_target.hwnd != expected_hwnd:
+    current_target = get_foreground_window_target(include_metadata=not quiet)
+    changed_control = isinstance(expected_target, WindowTarget) and (
+        current_target.pid != expected_target.pid
+        or current_target.tid != expected_target.tid
+        or (expected_target.focus_hwnd and current_target.focus_hwnd != expected_target.focus_hwnd)
+    )
+    if current_target.hwnd != expected_hwnd or changed_control:
         expected_name = expected_target.process_name if isinstance(expected_target, WindowTarget) else "unknown"
         expected_pid = expected_target.pid if isinstance(expected_target, WindowTarget) else 0
 
@@ -333,7 +354,8 @@ def verify_target_window_lock(
             f"HWND {current_target.hwnd} ({current_target.process_name}, pid={current_target.pid}). "
             f"Caret injection safely aborted."
         )
-        logger.warning(warning_msg)
+        if not quiet:
+            logger.warning(warning_msg)
         return False, current_target, warning_msg
 
     return True, current_target, None
@@ -395,9 +417,10 @@ def inject_text_at_caret(
     if not text:
         return False
 
-    # 1. Deterministic focus lock verification
+    events = _build_unicode_keyboard_events(text)
+    # Verify focus immediately before sending the prepared event batch.
     if enforce_focus_lock and expected_target is not None:
-        locked, current_target, warning_msg = verify_target_window_lock(expected_target)
+        locked, current_target, warning_msg = verify_target_window_lock(expected_target, quiet=True)
         if not locked:
             return False
 
@@ -408,7 +431,6 @@ def inject_text_at_caret(
         return True
 
     # 3. Native Win32 SendInput execution
-    events = _build_unicode_keyboard_events(text)
     total_events = len(events)
     sent = _user32.SendInput(total_events, events, ctypes.sizeof(Input))
 
@@ -600,7 +622,7 @@ class AudioCaptureManager:
     is strictly < 20ms (typically sub-millisecond).
     """
 
-    def __init__(self, sample_rate: int = 16000, channels: int = 1):
+    def __init__(self, sample_rate: int = 16000, channels: int = 1, *, strict: bool = False):
         self.sample_rate = sample_rate
         self.channels = channels
         self.is_recording = False
@@ -608,6 +630,7 @@ class AudioCaptureManager:
         self._stream = None
         self._lock = threading.Lock()
         self._standby_active = False
+        self.strict = strict
 
     def start_capture(self) -> float:
         """
@@ -630,6 +653,15 @@ class AudioCaptureManager:
                     )
                     self._stream.start()
                 except Exception as e:
+                    self.is_recording = False
+                    stream, self._stream = self._stream, None
+                    if stream is not None:
+                        try:
+                            stream.close()
+                        except Exception:
+                            logger.debug("Could not close failed input stream", exc_info=True)
+                    if self.strict:
+                        raise
                     logger.debug("sounddevice InputStream start error: %s", e)
         t1 = time.perf_counter()
         return (t1 - t0) * 1000.0
@@ -794,6 +826,8 @@ class CaretDictationPipeline:
         )
 
         if cancel_requested:
+            if target is not None:
+                self.audio_manager.stop_capture()
             metrics.status = "cancelled"
             self._last_metrics = metrics
             return DictationResult(
@@ -908,7 +942,7 @@ class CaretDictationPipeline:
         injected = inject_text_at_caret(
             cleaned_text,
             expected_target=target,
-            enforce_focus_lock=False,  # Already verified in step 4
+            enforce_focus_lock=self.enforce_focus_lock,
         )
         t_inject_end = time.perf_counter()
         metrics.injection_ms = (t_inject_end - t_inject_start) * 1000.0

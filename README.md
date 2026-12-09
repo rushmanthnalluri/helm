@@ -1,4 +1,21 @@
-﻿# ⚓ Helm — Windows Desktop Assistant with Local Voice Dictation
+# Helm Dictate
+
+Hold **Ctrl+Alt+Space**, speak, and release. Helm Dictate transcribes on-device
+with Whisper and types at the focused Windows caret without using the clipboard.
+Use the first-run test field to try it, or open Settings from the tray.
+
+```powershell
+python -m pip install -r requirements.txt
+python -m helm.gui.dictate
+```
+
+The first transcription may download the selected model. Gemini grammar cleanup
+is optional and sends transcript text to Google when enabled.
+Build the Windows executable with `python scripts/build_standalone.py`.
+The full desktop assistant described below is available from source with
+`python -m helm.gui.app`.
+
+## Helm Desktop Assistant
 
 <p align="center">
   Hold <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>Space</kbd>, say what you need, let go.<br>

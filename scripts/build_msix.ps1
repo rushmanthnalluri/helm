@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Builds the MSIX package for Helm Desktop AI Assistant.
+    Builds the MSIX package for Helm Dictate Assistant.
 
 .DESCRIPTION
     Full packaging pipeline:
@@ -38,7 +38,7 @@ param(
     [string]$Publisher = "CN=Helm, O=Helm, L=San Francisco, S=CA, C=US",
     [string]$PublisherDisplayName = "Helm",
     [string]$PackageName = "Helm.DesktopAI",
-    [string]$DisplayName = "Helm Desktop AI",
+    [string]$DisplayName = "Helm Dictate",
     [string]$CertPath = "",
     [string]$CertPassword = "",
     [switch]$SkipBuildExe,
@@ -109,7 +109,7 @@ icons = [
     ('Square310x310Logo.png', (310, 310), 'H'),
     ('StoreLogo.png', (50, 50), 'H'),
     ('Wide310x150Logo.png', (310, 150), 'Helm'),
-    ('SplashScreen.png', (620, 300), 'Helm Desktop AI'),
+    ('SplashScreen.png', (620, 300), 'Helm Dictate'),
 ]
 
 for filename, size, text in icons:
@@ -163,7 +163,7 @@ $ManifestXml = @"
     <DisplayName>$DisplayName</DisplayName>
     <PublisherDisplayName>$PublisherDisplayName</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
-    <Description>Helm - Windows desktop assistant with local dictation and optional AI providers</Description>
+    <Description>Helm Dictate - Local Windows voice dictation with optional Gemini cleanup</Description>
   </Properties>
 
   <Resources>
@@ -182,7 +182,7 @@ $ManifestXml = @"
     <Application Id="Helm" Executable="Helm.exe" EntryPoint="Windows.FullTrustApplication">
       <uap:VisualElements
         DisplayName="$DisplayName"
-        Description="Helm - Windows desktop assistant with local dictation and optional AI providers"
+        Description="Helm Dictate - Local Windows voice dictation with optional Gemini cleanup"
         BackgroundColor="#1E1E2E"
         Square150x150Logo="Assets\Square150x150Logo.png"
         Square44x44Logo="Assets\Square44x44Logo.png">
@@ -197,18 +197,6 @@ $ManifestXml = @"
         </uap:DefaultTile>
         <uap:SplashScreen Image="Assets\SplashScreen.png" />
       </uap:VisualElements>
-      <Extensions>
-        <uap:Extension Category="windows.fileTypeAssociation">
-          <uap:FileTypeAssociation Name="helmfile">
-            <uap:DisplayName>Helm Workflow File</uap:DisplayName>
-            <uap:Logo>Assets\Square44x44Logo.png</uap:Logo>
-            <uap:SupportedFileTypes>
-              <uap:FileType>.helm</uap:FileType>
-              <uap:FileType>.hnote</uap:FileType>
-            </uap:SupportedFileTypes>
-          </uap:FileTypeAssociation>
-        </uap:Extension>
-      </Extensions>
     </Application>
   </Applications>
 </Package>

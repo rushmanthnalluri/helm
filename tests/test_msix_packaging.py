@@ -100,13 +100,9 @@ class TestAppxManifest:
         assert visual_elem.get("Square44x44Logo") is not None
         assert visual_elem.get("DisplayName") is not None
 
-    def test_manifest_file_type_associations(self, manifest_xml):
-        file_types = []
-        for elem in manifest_xml.iter():
-            if elem.tag.endswith("FileType"):
-                file_types.append(elem.text)
-        assert ".helm" in file_types
-        assert ".hnote" in file_types
+    def test_dictate_does_not_register_legacy_assistant_file_types(self, manifest_xml):
+        file_types = {elem.text for elem in manifest_xml.iter() if elem.tag.endswith("FileType")}
+        assert file_types.isdisjoint({".helm", ".hnote"})
 
 
 class TestWinGetManifest:

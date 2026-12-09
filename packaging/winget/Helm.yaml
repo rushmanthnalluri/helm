@@ -3,25 +3,24 @@
 # scripts/generate_winget_manifest.py before submitting this manifest.
 PackageIdentifier: Helm.DesktopAI
 PackageVersion: 0.0.0
-PackageName: Helm Desktop AI
+PackageName: Helm Dictate
 Publisher: Helm
 PublisherUrl: https://github.com/helm-ai/helm
 Author: Helm Dev Team
 License: MIT
 LicenseUrl: https://github.com/helm-ai/helm/blob/main/LICENSE
 Copyright: Copyright (c) 2026 Helm
-ShortDescription: Windows desktop assistant with local voice dictation and optional AI providers
+ShortDescription: Local Windows voice dictation with optional Gemini cleanup
 Description: |-
-  Helm is a Windows desktop assistant with local Whisper dictation, Unicode caret insertion, and
-  optional local or cloud AI providers. Cloud providers receive prompts when selected by the user.
+  Helm Dictate uses local Whisper and inserts text at the Windows caret. Optional Gemini cleanup
+  sends transcript text when enabled in Settings.
 Moniker: helm
 Tags:
   - ai
-  - assistant
+  - dictation
   - desktop
   - productivity
   - voice
-  - automation
 ReleaseNotesUrl: https://github.com/helm-ai/helm/releases
 Installers:
   - Architecture: x64

@@ -1,33 +1,25 @@
 # -*- mode: python ; coding: utf-8 -*-
 from pathlib import Path
 
-from PyInstaller.utils.hooks import collect_all, collect_submodules
+from PyInstaller.utils.hooks import collect_all
 
 
 ROOT = Path(SPECPATH).resolve()
 faster_whisper_datas, faster_whisper_binaries, faster_whisper_hiddenimports = collect_all("faster_whisper")
-webview_datas, webview_binaries, webview_hiddenimports = collect_all("webview")
 
 datas = [
-    (str(ROOT / "ui"), "ui"),
-    (str(ROOT / "plugins"), "plugins"),
-    (str(ROOT / "AGENT.md"), "."),
     (str(ROOT / "LICENSE"), "."),
     *faster_whisper_datas,
-    *webview_datas,
 ]
 
-binaries = [*faster_whisper_binaries, *webview_binaries]
+binaries = faster_whisper_binaries
 hiddenimports = [
-    *collect_submodules("helm"),
-    *collect_submodules("winrt"),
     *faster_whisper_hiddenimports,
-    *webview_hiddenimports,
-    "win32timezone",
+    "pystray._win32",
 ]
 
 a = Analysis(
-    [str(ROOT / "helm" / "gui" / "app.py")],
+    [str(ROOT / "helm" / "gui" / "dictate.py")],
     pathex=[str(ROOT)],
     binaries=binaries,
     datas=datas,
@@ -36,11 +28,22 @@ a = Analysis(
     hooksconfig={},
     runtime_hooks=[],
     excludes=[
+        "webview",
         "torch",
         "torchaudio",
+        "transformers",
+        "scipy",
+        "matplotlib",
+        "pandas",
+        "pyarrow",
+        "numba",
+        "IPython",
+        "pytest",
+        "speech_recognition",
+        "boto3",
+        "botocore",
         "silero_vad",
         "sentence_transformers",
-        "onnxruntime",
         "openpyxl",
         "lxml",
         "spotipy",

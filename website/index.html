@@ -1,221 +1,48 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Helm — Windows Desktop Assistant</title>
-  <link rel="stylesheet" href="style.css">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Helm Dictate is a Windows tray app for local voice dictation at your caret.">
+  <title>Helm Dictate | Windows Voice Dictation</title>
+  <style>
+    :root { color-scheme: dark; font: 16px/1.6 "Segoe UI", sans-serif; color: #e9eef6; background: #111b2c; }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    main { max-width: 55rem; margin: auto; padding: 3rem clamp(1.25rem, 5vw, 4rem); }
+    header { padding: 0 0 2.5rem; }
+    h1 { font-size: clamp(2.8rem, 8vw, 5rem); line-height: 1.03; margin: 1rem 0; letter-spacing: -.045em; }
+    h2 { font-size: 1.35rem; }
+    p { max-width: 40rem; color: #c4d2e5; }
+    a { color: #9adbd0; }
+    .button { display: inline-block; color: #13233b; background: #a8e9d9; border-radius: .4rem; padding: .6rem 1rem; font-weight: 700; text-decoration: none; }
+    section { border-top: 1px solid #34445c; padding: 1rem 0; }
+    kbd { background: #26354c; border: 1px solid #4d6280; padding: .1rem .3rem; border-radius: .25rem; }
+    pre { background: #1a293e; padding: 1rem; overflow: auto; border-radius: .4rem; }
+  </style>
 </head>
 <body>
-
-  <!-- Navigation -->
-  <nav class="navbar">
-    <div class="nav-container">
-      <div class="brand">
-        <div class="brand-icon">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
-        </div>
-        <span class="brand-name">Helm</span>
-        <span class="badge">Source build</span>
-      </div>
-      <div class="nav-links">
-        <a href="#features">Capabilities</a>
-        <a href="#demo">Interactive Preview</a>
-        <a href="#compare">Data flows</a>
-        <a href="#download" class="btn btn-nav">Source build</a>
-      </div>
-    </div>
-  </nav>
-
-  <!-- Hero Section -->
-  <header class="hero">
-    <div class="container hero-content">
-      <div class="pill-announcement">
-        <span class="pill-dot"></span>
-        <span>Local dictation · Optional cloud AI · Windows desktop</span>
-      </div>
-      <h1 class="hero-title">
-        Local Dictation and Optional AI<br>
-        <span class="gradient-text">for Windows.</span>
-      </h1>
-      <p class="hero-subtitle">
-        The desktop code includes local Whisper dictation, Unicode keyboard input, and optional AI providers.
-        Physical Windows app compatibility is still being evaluated, and no public installer is available yet.
-      </p>
-
-      <div class="hero-cta-group">
-        <a href="#download" class="btn btn-primary btn-large">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
-          Build from source
-        </a>
-        <p class="release-status">No installer has been published from this checkout yet.</p>
-      </div>
-
-      <div class="trust-row">
-        <span>Local Whisper path in source</span>
-        <span>Unicode input path in source</span>
-        <span>Optional local or cloud AI</span>
-        <span>No published installer</span>
-      </div>
-    </div>
-  </header>
-
-  <!-- Interactive Terminal & Action Demo -->
-  <section class="section" id="demo">
-    <div class="container">
-      <div class="section-header">
-        <h2>Explore an Interactive Preview</h2>
-        <p>This scripted preview uses sample transcripts and actions. It does not control a Windows desktop or report measured performance.</p>
-      </div>
-
-      <div class="demo-card">
-        <div class="demo-topbar">
-          <div class="window-dots">
-            <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
-          </div>
-        <span class="demo-title">Illustrative interaction preview</span>
-          <span class="demo-badge">Sample only · not live</span>
-        </div>
-        <div class="demo-body">
-          <div class="demo-sidebar">
-            <div class="sidebar-item active" onclick="switchDemoTab(0)">🎙️ Local Dictation Flow</div>
-            <div class="sidebar-item" onclick="switchDemoTab(1)">🔍 Desktop Omnibar</div>
-            <div class="sidebar-item" onclick="switchDemoTab(2)">🪪 Windows Hello Biometrics</div>
-            <div class="sidebar-item" onclick="switchDemoTab(3)">🌐 Provider and Data Flow</div>
-          </div>
-          <div class="demo-display" id="demoDisplay">
-            <!-- Injected by app.js -->
-          </div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- Features Grid -->
-  <section class="section" id="features">
-    <div class="container">
-      <div class="section-header">
-        <h2>What is in the source</h2>
-        <p>These are implementation areas, not a release acceptance report. Windows compatibility and end-to-end product measurements are still pending.</p>
-      </div>
-
-      <div class="features-grid">
-        <div class="feature-card">
-          <div class="feature-icon">🎙️</div>
-          <h3>Voice components</h3>
-          <p>The repository contains optional speech and text-to-speech integrations. The default dictation path uses local Whisper; optional stacks are not required for the core build.</p>
-        </div>
-
-        <div class="feature-card">
-          <div class="feature-icon">⚡</div>
-          <h3>Local caret dictation path</h3>
-          <p>The desktop path captures speech, transcribes locally, and sends Unicode keyboard input without using the clipboard. Physical compatibility acceptance remains pending.</p>
-        </div>
-
-        <div class="feature-card">
-          <div class="feature-icon">🔍</div>
-          <h3>Desktop Omnibar</h3>
-          <p>The source includes a Windows shortcut, window and app search, and fuzzy matching. No published latency measurements are available.</p>
-        </div>
-
-        <div class="feature-card">
-          <div class="feature-icon">🪪</div>
-          <h3>Consequential-action approvals</h3>
-          <p>Approval behavior depends on the route. The broker may request Windows Hello; supervisor-protected actions separately require an enrolled-device signature.</p>
-        </div>
-
-        <div class="feature-card">
-          <div class="feature-icon">🧠</div>
-          <h3>Local memory components</h3>
-          <p>The repository includes SQLite-backed memory and optional vector-search components. Some memory and search features require optional dependencies.</p>
-        </div>
-
-        <div class="feature-card">
-          <div class="feature-icon">🌐</div>
-          <h3>Browser integration</h3>
-          <p>Optional browser tools support selected browser workflows. Availability and permissions depend on the local configuration.</p>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- Comparison Table -->
-  <section class="section" id="compare">
-    <div class="container">
-      <div class="section-header">
-        <h2>Where data goes</h2>
-        <p>Dictation is local by default. Cloud AI and connected integrations send data to their selected services.</p>
-      </div>
-
-      <div class="table-wrapper">
-        <table class="comparison-table">
-          <thead>
-            <tr>
-              <th>Data path</th>
-              <th class="highlight">Default behavior</th>
-              <th colspan="3">What leaves the device</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td><strong>Caret dictation</strong></td>
-              <td class="highlight">Local Whisper by default</td>
-              <td colspan="3">Audio stays on-device. The model downloads on first use.</td>
-            </tr>
-            <tr>
-              <td><strong>Talk to Helm</strong></td>
-              <td class="highlight">Local Whisper; cloud speech fallback off</td>
-              <td colspan="3">If `speechCloudFallback` is enabled and local transcription fails, audio goes to Google Speech Recognition.</td>
-            </tr>
-            <tr>
-              <td><strong>AI chat</strong></td>
-              <td class="highlight">Local offline mode or selected provider</td>
-              <td colspan="3">When a cloud provider is selected, prompts and included context go to that provider.</td>
-            </tr>
-            <tr>
-              <td><strong>Connected integrations</strong></td>
-              <td class="highlight">Run when invoked</td>
-              <td colspan="3">Requests and selected data go to the integration's service.</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
-  </section>
-
-  <!-- Download & CTA Section -->
-  <section class="section cta-section" id="download">
-    <div class="container">
-      <div class="cta-box">
-        <h2>Source build from source</h2>
-        <p>Helm is open source. This repository does not currently publish an installer.</p>
-        <div class="cta-buttons">
-          <a href="https://github.com/helm-ai/helm#quick-start" class="btn btn-primary btn-large">Source setup</a>
-          <a href="https://github.com/helm-ai/helm/blob/main/PACKAGING.md" class="btn btn-secondary btn-large">Build instructions</a>
-        </div>
-        <p class="cta-note">Windows 10/11 x64. Signed release packages will be linked here after publication.</p>
-      </div>
-    </div>
-  </section>
-
-  <!-- Footer -->
-  <footer class="footer">
-    <div class="container footer-content">
-      <div class="footer-brand">
-        <span class="brand-name">Helm</span>
-        <p>Windows desktop assistant with local dictation and optional cloud AI.</p>
-      </div>
-      <div class="footer-links">
-        <a href="https://github.com/helm-ai/helm">GitHub</a>
-        <a href="https://github.com/helm-ai/helm/blob/master/SECURITY_NOTES.md">Security & Privacy</a>
-        <a href="https://github.com/helm-ai/helm/blob/master/PACKAGING.md">Packaging & Updates</a>
-      </div>
-    </div>
-  </footer>
-
-  <script src="app.js"></script>
+  <main>
+    <header>
+      <strong>Helm Dictate</strong>
+      <h1>Speak. See text at your caret.</h1>
+      <p>Hold <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Space</kbd>, speak, then release. Helm Dictate transcribes on your Windows PC and enters the text without touching the clipboard.</p>
+      <a class="button" href="#run">Run Helm Dictate</a>
+    </header>
+    <section>
+      <h2>Dictation from your system tray</h2>
+      <p>Choose a Whisper model, record your own shortcut, and test dictation in Settings. If Helm sees that focus has changed, it cancels insertion.</p>
+    </section>
+    <section>
+      <h2>Local speech recognition</h2>
+      <p>Whisper may download a model on first use. Audio stays on your PC. Optional Gemini grammar cleanup sends transcript text to Google when you enable it and supply an API key.</p>
+    </section>
+    <section id="run">
+      <h2>Run from source on Windows</h2>
+      <p>Open PowerShell in the <a href="https://github.com/rushmanthnalluri/helm">Helm source checkout</a> and run these commands.</p>
+      <pre><code>python -m pip install -r requirements.txt
+python -m helm.gui.dictate</code></pre>
+    </section>
+  </main>
 </body>
 </html>
